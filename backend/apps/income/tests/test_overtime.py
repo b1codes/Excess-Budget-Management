@@ -129,6 +129,49 @@ def test_projection_for_another_users_subgoal_is_404(api, other_api, make, rates
     assert r.status_code == 404
 
 
+# Regression: projections always used the saved rates, so the Overtime
+# Accelerator showed $0.00/hr while the user typed new ones and only caught
+# up after saving (found by the E2E suite).
+def test_projection_previews_rates_being_edited(api, rates):
+    body = api.post(
+        PROJECTIONS,
+        {
+            "overtime_hours_per_week": "10.00",
+            "hourly_base_rate": "40.00",
+            "overtime_multiplier": "1.50",
+            "estimated_tax_rate": "0.25",
+        },
+    ).json()
+    # 40 * 1.5 * (1 - 0.25)
+    assert body["net_hourly_rate"] == "45.00"
+    assert body["weekly_overtime_net_income"] == "450.00"
+    # Previewing doesn't save anything.
+    saved = api.get("/income/overtime/settings").json()
+    assert saved["hourly_base_rate"] == "50.00"
+
+
+def test_projection_falls_back_to_each_saved_rate(api, rates):
+    body = api.post(
+        PROJECTIONS, {"overtime_hours_per_week": "10.00", "estimated_tax_rate": "0.00"}
+    ).json()
+    # Saved 50.00 and 1.50, with the given 0% tax.
+    assert body["net_hourly_rate"] == "75.00"
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"hourly_base_rate": "-1.00"},
+        {"overtime_multiplier": "-1.00"},
+        {"estimated_tax_rate": "1.01"},
+    ],
+    ids=["negative_rate", "negative_multiplier", "tax_over_100pct"],
+)
+def test_projection_rate_overrides_are_validated(api, rates, override):
+    payload = {"overtime_hours_per_week": "10.00", **override}
+    assert api.post(PROJECTIONS, payload).status_code == 422
+
+
 @pytest.mark.parametrize(
     "payload",
     [

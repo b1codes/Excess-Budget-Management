@@ -281,9 +281,12 @@ def update_overtime_settings(user, payload) -> OvertimeSettings:
 def calculate_overtime_projections(user, payload) -> dict:
     settings_obj = get_overtime_settings(user)
 
-    base = settings_obj.hourly_base_rate
-    mult = settings_obj.overtime_multiplier
-    tax = settings_obj.estimated_tax_rate
+    def _pick(override, saved):
+        return saved if override is None else override
+
+    base = _pick(payload.hourly_base_rate, settings_obj.hourly_base_rate)
+    mult = _pick(payload.overtime_multiplier, settings_obj.overtime_multiplier)
+    tax = _pick(payload.estimated_tax_rate, settings_obj.estimated_tax_rate)
 
     net_hourly_rate = base * mult * (Decimal("1.00") - tax)
     weekly_overtime_net_income = net_hourly_rate * payload.overtime_hours_per_week

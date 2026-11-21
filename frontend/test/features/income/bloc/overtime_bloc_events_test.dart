@@ -25,6 +25,7 @@ void main() {
         standardContribution: any(named: 'standardContribution'),
         goalId: any(named: 'goalId'),
         subgoalId: any(named: 'subgoalId'),
+        rates: any(named: 'rates'),
       ),
     ).thenAnswer((_) async => overtimeProjection());
   });
@@ -138,13 +139,21 @@ void main() {
         expect(b.state.settings!.hourlyBaseRate, 50);
         expect(b.state.settings!.overtimeMultiplier, 2);
         expect(b.state.settings!.estimatedTaxRate, 0.3);
-        verify(
-          () => income.getOvertimeProjection(
-            overtimeHoursPerWeek: 0,
-            standardContribution: 0,
-            goalId: 'goal-1',
-          ),
-        ).called(1);
+        // The projection previews the edited rates (regression: it used the
+        // saved ones until the user pressed Save; found by the E2E suite).
+        final rates =
+            verify(
+                  () => income.getOvertimeProjection(
+                    overtimeHoursPerWeek: 0,
+                    standardContribution: 0,
+                    goalId: 'goal-1',
+                    rates: captureAny(named: 'rates'),
+                  ),
+                ).captured.single
+                as OvertimeSettings;
+        expect(rates.hourlyBaseRate, 50);
+        expect(rates.overtimeMultiplier, 2);
+        expect(rates.estimatedTaxRate, 0.3);
       },
     );
 
@@ -160,6 +169,7 @@ void main() {
             overtimeHoursPerWeek: 0,
             standardContribution: 250,
             goalId: 'goal-1',
+            rates: any(named: 'rates'),
           ),
         ).called(1);
       },
@@ -184,6 +194,7 @@ void main() {
             standardContribution: 0,
             goalId: 'goal-1',
             subgoalId: 'sub-1',
+            rates: any(named: 'rates'),
           ),
         ).called(1);
       },
@@ -232,6 +243,7 @@ void main() {
         standardContribution: any(named: 'standardContribution'),
         goalId: any(named: 'goalId'),
         subgoalId: any(named: 'subgoalId'),
+        rates: any(named: 'rates'),
       ),
     ).thenThrow(const ApiServerException('down')),
     build: build,
@@ -256,6 +268,7 @@ void main() {
         standardContribution: any(named: 'standardContribution'),
         goalId: any(named: 'goalId'),
         subgoalId: any(named: 'subgoalId'),
+        rates: any(named: 'rates'),
       ),
     ).thenAnswer((_) => slow.future);
     when(
@@ -264,6 +277,7 @@ void main() {
         standardContribution: any(named: 'standardContribution'),
         goalId: any(named: 'goalId'),
         subgoalId: any(named: 'subgoalId'),
+        rates: any(named: 'rates'),
       ),
     ).thenAnswer((_) async => fresh);
 

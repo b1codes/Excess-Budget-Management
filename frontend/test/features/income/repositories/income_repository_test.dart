@@ -164,5 +164,28 @@ void main() {
       });
       expect(p.monthsSaved, 11.53);
     });
+
+    // Regression: the server always projected from the saved rates, so the
+    // Overtime Accelerator didn't preview edits (found by the E2E suite).
+    test('sends the rates being edited, as Decimal strings', () async {
+      api.enqueue(200, overtimeProjectionJson());
+
+      await repo.getOvertimeProjection(
+        overtimeHoursPerWeek: 10,
+        rates: OvertimeSettings(
+          hourlyBaseRate: 40,
+          overtimeMultiplier: 1.5,
+          estimatedTaxRate: 0.25,
+        ),
+      );
+
+      expect(api.last.jsonBody, {
+        'overtime_hours_per_week': '10.00',
+        'standard_contribution': '0.00',
+        'hourly_base_rate': '40.00',
+        'overtime_multiplier': '1.50',
+        'estimated_tax_rate': '0.25',
+      });
+    });
   });
 }

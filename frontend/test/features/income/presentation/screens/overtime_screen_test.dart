@@ -29,6 +29,7 @@ void main() {
         standardContribution: any(named: 'standardContribution'),
         goalId: any(named: 'goalId'),
         subgoalId: any(named: 'subgoalId'),
+        rates: any(named: 'rates'),
       ),
     ).thenAnswer((_) async => answer());
   }
@@ -123,6 +124,7 @@ void main() {
         standardContribution: any(named: 'standardContribution'),
         goalId: any(named: 'goalId'),
         subgoalId: any(named: 'subgoalId'),
+        rates: any(named: 'rates'),
       ),
     ).called(1);
   });
