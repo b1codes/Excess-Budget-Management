@@ -26,17 +26,39 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     required this.budgetRepository,
   }) : super(DashboardInitial()) {
     on<DashboardInitialDataRequested>(_onDashboardInitialDataRequested);
+    on<DashboardRefreshRequested>(_onDashboardRefreshRequested);
     on<GenerateSuggestionsRequested>(_onGenerateSuggestionsRequested);
     on<AcceptSuggestionRequested>(_onAcceptSuggestionRequested);
     on<DashboardResetRequested>(_onDashboardResetRequested);
   }
+
+  /// Bumped by [DashboardResetRequested]. A load that started before the
+  /// reset (for the previous user) checks it and drops its result.
+  int _generation = 0;
 
   Future<void> _onDashboardInitialDataRequested(
     DashboardInitialDataRequested event,
     Emitter<DashboardState> emit,
   ) async {
     emit(DashboardLoading());
+    await _loadData(emit);
+  }
 
+  Future<void> _onDashboardRefreshRequested(
+    DashboardRefreshRequested event,
+    Emitter<DashboardState> emit,
+  ) async {
+    final current = state;
+    if (current is DashboardSuggestionsLoaded || current is DashboardLoading) {
+      return;
+    }
+    // Keep the current figures on screen while the fresh ones load.
+    if (current is! DashboardDataLoaded) emit(DashboardLoading());
+    await _loadData(emit);
+  }
+
+  Future<void> _loadData(Emitter<DashboardState> emit) async {
+    final generation = _generation;
     try {
       final results = await Future.wait([
         accountRepository.getAccounts(),
@@ -44,6 +66,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
         goalRepository.getGoals(),
         goalRepository.getAllocations(),
       ]);
+      if (generation != _generation) return;
 
       emit(
         DashboardDataLoaded(
@@ -54,6 +77,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
         ),
       );
     } catch (e) {
+      if (generation != _generation) return;
       emit(DashboardError(e.toString()));
     }
   }
@@ -87,31 +111,26 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
 
     try {
       if (allocation.type == 'goal') {
-        final goals = await goalRepository.getGoals();
-        final goal = goals.firstWhere((g) => g.id == allocation.id);
-
-        if (event.subGoalDistribution != null &&
-            event.subGoalDistribution!.isNotEmpty) {
-          // Update each subgoal
-          for (var entry in event.subGoalDistribution!.entries) {
-            final subGoal = goal.subGoals.firstWhere(
-              (sg) => sg.id == entry.key,
-            );
-            await goalRepository.updateSubGoalAmount(
-              subGoal.id,
-              subGoal.currentAmount + entry.value,
+        // The backend rolls each allocation into the goal's progress (and the
+        // subgoal's, when sub_goal_id is set), so allocations are the only
+        // write needed. Patching subgoal amounts as well would count the
+        // money twice.
+        final distribution = event.subGoalDistribution ?? const {};
+        if (distribution.isNotEmpty) {
+          for (final entry in distribution.entries) {
+            if (entry.value <= 0) continue;
+            await goalRepository.insertAllocation(
+              allocation.id,
+              entry.value,
+              subGoalId: entry.key,
             );
           }
-          // The parent goal's current_amount is automatically updated by the DB trigger
         } else {
-          // Fallback if no distribution was provided (e.g., flat goal)
-          await goalRepository.updateGoalCurrentAmount(
+          await goalRepository.insertAllocation(
             allocation.id,
-            goal.currentAmount + allocation.amount,
+            allocation.amount,
           );
         }
-
-        await goalRepository.insertAllocation(allocation.id, allocation.amount);
       } else {
         final accounts = await accountRepository.getAccounts();
         final account = accounts.firstWhere((a) => a.id == allocation.id);
@@ -122,9 +141,10 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
         );
       }
 
-      // Optionally re-fetch suggestions or refresh state
-      // For now, let's trigger a refresh of the suggestions to show updated progress
-      // (This requires another GenerateSuggestionsRequested dispatch or similar)
+      // A manual allocation from the metrics view changes Goal Progress, so
+      // reload it. A suggestion list stays as it is, so the user can accept
+      // the rest.
+      if (state is DashboardDataLoaded) add(DashboardRefreshRequested());
     } catch (e) {
       emit(DashboardError(e.toString()));
     }
@@ -134,6 +154,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     DashboardResetRequested event,
     Emitter<DashboardState> emit,
   ) {
+    _generation++;
     emit(DashboardInitial());
   }
 }

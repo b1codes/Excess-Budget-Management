@@ -77,4 +77,81 @@ void main() {
       ],
     );
   });
+  // Regression: nothing stopped the poll on sign-out, so it kept requesting
+  // the previous user's budget (found by the E2E suite).
+  group('ClearBudgets', () {
+    blocTest<BudgetBloc, BudgetState>(
+      'stops polling and forgets the categories',
+      build: () => bloc,
+      act: (bloc) async {
+        bloc.add(LoadBudgets());
+        await Future.delayed(Duration.zero);
+        controller.add(tCategories);
+        await Future.delayed(Duration.zero);
+        bloc.add(ClearBudgets());
+        await Future.delayed(Duration.zero);
+        // The old subscription is gone, so this is never seen.
+        controller.add(tCategories);
+      },
+      expect: () => [
+        BudgetLoading(),
+        BudgetLoaded(tCategories),
+        BudgetInitial(),
+      ],
+      verify: (_) => expect(controller.hasListener, isFalse),
+    );
+
+    blocTest<BudgetBloc, BudgetState>(
+      'can load again afterwards',
+      build: () => bloc,
+      act: (bloc) async {
+        bloc.add(ClearBudgets());
+        bloc.add(LoadBudgets());
+        await Future.delayed(Duration.zero);
+        controller.add(tCategories);
+      },
+      expect: () => [
+        BudgetInitial(),
+        BudgetLoading(),
+        BudgetLoaded(tCategories),
+      ],
+    );
+  });
+
+  late Completer<List<BudgetCategory>> failing;
+
+  // Regression: loading again while the previous poll's request was still in
+  // flight awaited its cancellation, so when that request failed the error
+  // was rethrown from the handler (Widgetbook's error mode crashed once bulk
+  // entry loaded the list as well).
+  blocTest<BudgetBloc, BudgetState>(
+    'a second load while the first request fails drops that failure',
+    build: () {
+      // The completer and the bloc are created here, inside blocTest's
+      // zone: a future can't deliver an error to a listener in another
+      // error zone.
+      failing = Completer<List<BudgetCategory>>();
+      var calls = 0;
+      when(() => repository.getBudgetCategoriesStream()).thenAnswer((_) {
+        if (calls++ > 0) return controller.stream;
+        return () async* {
+          yield await failing.future;
+        }();
+      });
+      return BudgetBloc(repository: repository);
+    },
+    act: (bloc) async {
+      bloc.add(LoadBudgets());
+      // Let the first poll start its request.
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+      bloc.add(LoadBudgets());
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+      // The superseded request fails after the second load started.
+      failing.completeError(Exception('server error'));
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+      controller.add(tCategories);
+    },
+    expect: () => [BudgetLoading(), BudgetLoaded(tCategories)],
+    errors: () => isEmpty,
+  );
 }

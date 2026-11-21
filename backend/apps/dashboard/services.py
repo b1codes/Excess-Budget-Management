@@ -14,12 +14,14 @@ def _sum(items, attr) -> Decimal:
 def dashboard_summary(user) -> dict:
     accounts = list_accounts(user)
     goals = list_goals(user)
-    categories = list_categories(user)
+    # Income categories track money coming in against a target, so they
+    # aren't part of the budget.
+    categories = [c for c in list_categories(user) if c.category_type == "expense"]
 
     return {
-        "total_balance":        _sum(accounts, "balance"),
-        "goals_total_target":   _sum(goals, "target_amount"),
-        "goals_total_current":  _sum(goals, "current_amount"),
-        "budgets_total_limit":  _sum(categories, "limit_amount"),
-        "budgets_total_spent":  _sum(categories, "spent_amount"),
+        "total_balance": _sum(accounts, "balance"),
+        "goals_total_target": _sum(goals, "target_amount"),
+        "goals_total_current": _sum(goals, "current_amount"),
+        "budgets_total_limit": _sum(categories, "limit_amount"),
+        "budgets_total_spent": _sum(categories, "spent_amount"),
     }

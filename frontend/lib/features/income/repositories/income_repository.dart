@@ -48,17 +48,26 @@ class IncomeRepository {
     return OvertimeSettings.fromJson(r.data!);
   }
 
+  /// Projects overtime earnings. Pass [rates] (the settings being edited) to
+  /// preview them; otherwise the server uses the saved settings.
   Future<OvertimeProjection> getOvertimeProjection({
     required double overtimeHoursPerWeek,
     String? goalId,
     String? subgoalId,
     double standardContribution = 0.0,
+    OvertimeSettings? rates,
   }) async {
+    // Decimal fields go as two-decimal strings, so 1/3 h isn't rejected.
     final body = {
-      'overtime_hours_per_week': overtimeHoursPerWeek,
-      'standard_contribution': standardContribution,
+      'overtime_hours_per_week': overtimeHoursPerWeek.toStringAsFixed(2),
+      'standard_contribution': standardContribution.toStringAsFixed(2),
       'goal_id': ?goalId,
       'subgoal_id': ?subgoalId,
+      if (rates != null) ...{
+        'hourly_base_rate': rates.hourlyBaseRate.toStringAsFixed(2),
+        'overtime_multiplier': rates.overtimeMultiplier.toStringAsFixed(2),
+        'estimated_tax_rate': rates.estimatedTaxRate.toStringAsFixed(2),
+      },
     };
     final r = await client.post<Map<String, dynamic>>(
       '/income/overtime/projections',

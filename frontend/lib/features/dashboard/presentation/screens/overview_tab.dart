@@ -12,6 +12,7 @@ import '../../models/allocation.dart';
 import '../widgets/allocation_card.dart';
 import '../widgets/metric_card.dart';
 import '../widgets/sub_goal_distribution_sheet.dart';
+import '../../../budget/models/budget_category.dart';
 import '../../../goals/models/goal.dart';
 
 class OverviewTab extends StatefulWidget {
@@ -23,6 +24,17 @@ class OverviewTab extends StatefulWidget {
 
 class _OverviewTabState extends State<OverviewTab> {
   final TextEditingController _amountController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    // Load the metrics on open. Pull-to-refresh was the only other trigger,
+    // and it isn't available with a mouse or trackpad.
+    final bloc = context.read<DashboardBloc>();
+    if (bloc.state is DashboardInitial) {
+      bloc.add(DashboardInitialDataRequested());
+    }
+  }
 
   @override
   void dispose() {
@@ -153,7 +165,17 @@ class _OverviewTabState extends State<OverviewTab> {
               ? AppBar(title: const Text('Overview'))
               : null,
           floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => context.go('/bulk-entry'),
+            // The tab shell keeps every visited tab mounted, so each tab's FAB
+            // needs its own hero tag or route transitions find duplicates.
+            heroTag: 'overview_fab',
+            onPressed: () async {
+              await context.push('/bulk-entry');
+              // The overview stays mounted underneath, so pick up whatever
+              // was just entered.
+              if (context.mounted) {
+                context.read<DashboardBloc>().add(DashboardRefreshRequested());
+              }
+            },
             icon: const Icon(Icons.library_add),
             label: const Text('Bulk Entry'),
           ),
@@ -195,9 +217,7 @@ class _OverviewTabState extends State<OverviewTab> {
                       else if (state is DashboardError)
                         Center(
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 40,
-                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 40),
                             child: Text(
                               'Error: ${state.message}',
                               style: const TextStyle(color: Colors.red),
@@ -267,11 +287,7 @@ class _OverviewTabState extends State<OverviewTab> {
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.auto_awesome,
-                  color: colorScheme.primary,
-                  size: 20,
-                ),
+                Icon(Icons.auto_awesome, color: colorScheme.primary, size: 20),
                 const SizedBox(width: 8),
                 Text(
                   'AI Analysis',
@@ -286,9 +302,9 @@ class _OverviewTabState extends State<OverviewTab> {
             const SizedBox(height: 16),
             Text(
               'How much do you want to allocate?',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 20),
             Row(
@@ -336,9 +352,7 @@ class _OverviewTabState extends State<OverviewTab> {
               onPressed: () => _showManualAllocation(goals),
               icon: const Icon(Icons.add_circle_outline, size: 18),
               label: const Text('Perform Manual Allocation'),
-              style: TextButton.styleFrom(
-                foregroundColor: colorScheme.primary,
-              ),
+              style: TextButton.styleFrom(foregroundColor: colorScheme.primary),
             ),
           ],
         ),
@@ -376,6 +390,18 @@ class _OverviewTabState extends State<OverviewTab> {
             ),
           ],
         ),
+        if (state.result.reasoning.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            state.result.reasoning,
+            key: const Key('suggestion-reasoning'),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: 0.7),
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -460,14 +486,12 @@ class _OverviewTabState extends State<OverviewTab> {
   Widget _buildMetrics(BuildContext context, DashboardDataLoaded state) {
     final netWorth = state.accounts.fold(0.0, (sum, a) => sum + a.balance);
 
-    final totalSpent = state.budgetCategories.fold(
-      0.0,
-      (sum, b) => sum + b.spentAmount,
+    // Income categories track money coming in, so they aren't budget.
+    final budgets = state.budgetCategories.where(
+      (b) => b.type == BudgetCategoryType.expense,
     );
-    final totalLimit = state.budgetCategories.fold(
-      0.0,
-      (sum, b) => sum + b.limitAmount,
-    );
+    final totalSpent = budgets.fold(0.0, (sum, b) => sum + b.spentAmount);
+    final totalLimit = budgets.fold(0.0, (sum, b) => sum + b.limitAmount);
     final budgetProgress = totalLimit > 0
         ? (totalSpent / totalLimit).clamp(0.0, 1.0)
         : 0.0;
@@ -486,13 +510,17 @@ class _OverviewTabState extends State<OverviewTab> {
             ? 3
             : (constraints.maxWidth > 600 ? 2 : 1);
 
-        return GridView.count(
+        // A fixed row height rather than an aspect ratio: narrow cells got
+        // too short for the Goal Progress card's extra lines.
+        return GridView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: crossAxisCount,
-          mainAxisSpacing: 16,
-          crossAxisSpacing: 16,
-          childAspectRatio: 2.2,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossAxisCount,
+            mainAxisSpacing: 16,
+            crossAxisSpacing: 16,
+            mainAxisExtent: 170,
+          ),
           children: [
             MetricCard(
               title: 'Net Worth',
@@ -514,8 +542,12 @@ class _OverviewTabState extends State<OverviewTab> {
                     child: LinearProgressIndicator(
                       value: budgetProgress,
                       minHeight: 6,
-                      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-                      valueColor: AlwaysStoppedAnimation(Theme.of(context).colorScheme.primary),
+                      backgroundColor: Theme.of(
+                        context,
+                      ).colorScheme.primary.withValues(alpha: 0.1),
+                      valueColor: AlwaysStoppedAnimation(
+                        Theme.of(context).colorScheme.primary,
+                      ),
                     ),
                   ),
                 ],
@@ -534,8 +566,12 @@ class _OverviewTabState extends State<OverviewTab> {
                     child: LinearProgressIndicator(
                       value: goalProgress,
                       minHeight: 6,
-                      backgroundColor: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.1),
-                      valueColor: AlwaysStoppedAnimation(Theme.of(context).colorScheme.tertiary),
+                      backgroundColor: Theme.of(
+                        context,
+                      ).colorScheme.tertiary.withValues(alpha: 0.1),
+                      valueColor: AlwaysStoppedAnimation(
+                        Theme.of(context).colorScheme.tertiary,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 4),
