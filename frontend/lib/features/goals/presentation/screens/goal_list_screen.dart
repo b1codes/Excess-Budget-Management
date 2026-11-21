@@ -6,6 +6,7 @@ import '../../../../core/breakpoints.dart';
 import '../../../../core/theme/refractive_glass.dart';
 import '../../../../core/theme/thermal_glow.dart';
 import '../../../../core/widgets/master_detail_layout.dart';
+import '../../../../core/widgets/reload_when_shown.dart';
 import '../../models/goal.dart';
 import '../../repositories/goal_repository.dart';
 import '../widgets/goal_card.dart';
@@ -20,7 +21,7 @@ class GoalListScreen extends StatefulWidget {
   State<GoalListScreen> createState() => _GoalListScreenState();
 }
 
-class _GoalListScreenState extends State<GoalListScreen> {
+class _GoalListScreenState extends State<GoalListScreen> with ReloadWhenShown {
   late final GoalRepository _goalRepository;
   List<Goal> _goals = [];
   bool _isLoading = true;
@@ -32,6 +33,12 @@ class _GoalListScreenState extends State<GoalListScreen> {
     _goalRepository = GoalRepository(client: context.read<ApiClient>());
     _loadGoals();
   }
+
+  // Regression: the list loaded once and the tab stays mounted, so progress
+  // changed elsewhere (a synced account's balance, an allocation from the
+  // overview) didn't show until a restart. Found by the E2E suite.
+  @override
+  void onShownAgain() => _loadGoals(silent: true);
 
   Future<void> _loadGoals({bool silent = false}) async {
     if (!silent) setState(() => _isLoading = true);
