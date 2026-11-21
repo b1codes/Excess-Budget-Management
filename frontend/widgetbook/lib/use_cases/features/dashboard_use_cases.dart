@@ -213,10 +213,13 @@ Widget overviewTab(BuildContext context) {
   );
 }
 
-// BulkEntryScreen loads budgets itself; accounts come from an earlier tab.
+// BulkEntryScreen loads budgets and accounts itself.
 @widgetbook.UseCase(name: 'Screen', type: BulkEntryScreen)
-Widget bulkEntryScreen(BuildContext context) =>
-    const PreloadAppData(budgets: false, child: BulkEntryScreen());
+Widget bulkEntryScreen(BuildContext context) => const PreloadAppData(
+  accounts: false,
+  budgets: false,
+  child: BulkEntryScreen(),
+);
 
 // Rebuilds the authenticated half of `core/router.dart` (minus the auth
 // redirect) so the real DashboardScreen gets a real StatefulNavigationShell.

@@ -49,6 +49,10 @@ class _GoalDetailViewState extends State<GoalDetailView> {
     if (widget.goal.id != oldWidget.goal.id) {
       _currentGoal = widget.goal;
       _refreshGoal();
+    } else if (widget.goal != oldWidget.goal) {
+      // The same goal, reloaded by the list with new figures. (build runs
+      // after this, so no setState.)
+      _currentGoal = widget.goal;
     }
   }
 

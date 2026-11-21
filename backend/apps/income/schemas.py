@@ -77,6 +77,11 @@ class OvertimeProjectionRequest(Schema):
     goal_id: uuid.UUID | None = None
     subgoal_id: uuid.UUID | None = None
     standard_contribution: condecimal(ge=_ZERO, max_digits=12, decimal_places=2) = Decimal("0.00")
+    # The rates being edited, so the projection can preview them before
+    # they're saved. Each one left out falls back to the saved setting.
+    hourly_base_rate: condecimal(ge=_ZERO, max_digits=12, decimal_places=2) | None = None
+    overtime_multiplier: condecimal(ge=_ZERO, max_digits=4, decimal_places=2) | None = None
+    estimated_tax_rate: condecimal(ge=_ZERO, le=_ONE, max_digits=4, decimal_places=2) | None = None
 
 
 class OvertimeProjectionOut(Schema):

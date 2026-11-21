@@ -84,6 +84,7 @@ void main() {
           overtimeHoursPerWeek: 0.0,
           standardContribution: 0.0,
           goalId: 'goal-1',
+          rates: any(named: 'rates'),
         ),
       ).thenAnswer((_) async => testProjection);
       return overtimeBloc;
@@ -129,6 +130,7 @@ void main() {
           overtimeHoursPerWeek: 10.0,
           standardContribution: 0.0,
           goalId: 'goal-1',
+          rates: any(named: 'rates'),
         ),
       ).thenAnswer((_) async => testProjection);
       return overtimeBloc;

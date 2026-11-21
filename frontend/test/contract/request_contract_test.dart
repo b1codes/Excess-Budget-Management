@@ -299,7 +299,15 @@ void main() {
           overtimeHoursPerWeek: 1 / 3,
           subgoalId: 'sub-1',
         );
-      }, List.filled(3, 'POST /api/v1/income/overtime/projections')),
+        await repo.getOvertimeProjection(
+          overtimeHoursPerWeek: 4,
+          rates: OvertimeSettings(
+            hourlyBaseRate: 40.005,
+            overtimeMultiplier: 1.5,
+            estimatedTaxRate: 1 / 3,
+          ),
+        );
+      }, List.filled(4, 'POST /api/v1/income/overtime/projections')),
     );
   });
 

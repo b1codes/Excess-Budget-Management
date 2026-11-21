@@ -297,4 +297,58 @@ void main() {
     expect(find.text('Auto-sync with Accounts (Optional)'), findsNothing);
     verify(() => accounts.add(any(that: isA<LoadAccounts>()))).called(1);
   });
+
+  // Regression: the list and its detail pane loaded once, and the tab stays
+  // mounted, so progress changed elsewhere (a synced account's balance, an
+  // allocation from the overview) never showed. Found by the E2E suite.
+  testWidgets('coming back to the tab reloads the list and the open goal', (
+    tester,
+  ) async {
+    setScreenSize(tester, const Size(1200, 900));
+    final visible = ValueNotifier(true);
+    addTearDown(visible.dispose);
+    await tester.pumpWidget(
+      RepositoryProvider<ApiClient>.value(
+        value: api.client,
+        child: BlocProvider<AccountBloc>.value(
+          value: accounts,
+          child: MaterialApp(
+            theme: LLCTheme.dark(),
+            home: ValueListenableBuilder<bool>(
+              valueListenable: visible,
+              builder: (_, enabled, child) =>
+                  TickerMode(enabled: enabled, child: child!),
+              child: const GoalListScreen(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Emergency fund'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GoalDetailView), findsOneWidget);
+    expect(find.text(r'$1250.00 of $5000.00'), findsOneWidget);
+
+    visible.value = false;
+    await tester.pumpAndSettle();
+    api.route('GET /goals', [goalJson(currentAmount: '1900.00')]);
+    final loads = api.calls('GET /goals').length;
+    visible.value = true;
+    // Nothing animates, so let the reload's request run before settling.
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+
+    expect(api.calls('GET /goals').length, loads + 1);
+    expect(find.text(r'$1900.00 of $5000.00'), findsOneWidget);
+    expect(find.text('New car'), findsNothing);
+    // The open goal's detail pane shows the new figure too.
+    expect(
+      find.descendant(
+        of: find.byType(GoalDetailView),
+        matching: find.text(r'$1900.00'),
+      ),
+      findsWidgets,
+    );
+  });
 }

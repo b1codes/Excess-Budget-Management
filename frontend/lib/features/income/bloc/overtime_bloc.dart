@@ -146,6 +146,9 @@ class OvertimeBloc extends Bloc<OvertimeEvent, OvertimeState> {
         standardContribution: state.standardContribution,
         goalId: state.selectedGoalId,
         subgoalId: state.selectedSubgoalId,
+        // Regression: the server projected from the saved rates, so edits
+        // didn't show until saved (found by the E2E suite).
+        rates: state.settings,
       );
       if (isStale()) return;
       emit(

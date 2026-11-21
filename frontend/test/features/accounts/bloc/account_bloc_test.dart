@@ -120,4 +120,82 @@ void main() {
       },
     );
   });
+
+  // Regression: nothing stopped the poll on sign-out, so it kept requesting
+  // the previous user's accounts (found by the E2E suite).
+  group('ClearAccounts', () {
+    blocTest<AccountBloc, AccountState>(
+      'stops polling and forgets the accounts',
+      build: () => bloc,
+      act: (bloc) async {
+        bloc.add(LoadAccounts());
+        await Future.delayed(Duration.zero);
+        controller.add(tAccounts);
+        await Future.delayed(Duration.zero);
+        bloc.add(ClearAccounts());
+        await Future.delayed(Duration.zero);
+        // The old subscription is gone, so this is never seen.
+        controller.add(tAccounts);
+      },
+      expect: () => [
+        AccountLoading(),
+        AccountLoaded(tAccounts),
+        AccountInitial(),
+      ],
+      verify: (_) => expect(controller.hasListener, isFalse),
+    );
+
+    blocTest<AccountBloc, AccountState>(
+      'can load again afterwards',
+      build: () => bloc,
+      act: (bloc) async {
+        bloc.add(ClearAccounts());
+        bloc.add(LoadAccounts());
+        await Future.delayed(Duration.zero);
+        controller.add(tAccounts);
+      },
+      expect: () => [
+        AccountInitial(),
+        AccountLoading(),
+        AccountLoaded(tAccounts),
+      ],
+    );
+  });
+
+  late Completer<List<Account>> failing;
+
+  // Regression: loading again while the previous poll's request was still in
+  // flight awaited its cancellation, so when that request failed the error
+  // was rethrown from the handler (Widgetbook's error mode crashed once bulk
+  // entry loaded the list as well).
+  blocTest<AccountBloc, AccountState>(
+    'a second load while the first request fails drops that failure',
+    build: () {
+      // The completer and the bloc are created here, inside blocTest's
+      // zone: a future can't deliver an error to a listener in another
+      // error zone.
+      failing = Completer<List<Account>>();
+      var calls = 0;
+      when(() => repository.getAccountsStream()).thenAnswer((_) {
+        if (calls++ > 0) return controller.stream;
+        return () async* {
+          yield await failing.future;
+        }();
+      });
+      return AccountBloc(repository: repository);
+    },
+    act: (bloc) async {
+      bloc.add(LoadAccounts());
+      // Let the first poll start its request.
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+      bloc.add(LoadAccounts());
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+      // The superseded request fails after the second load started.
+      failing.completeError(Exception('server error'));
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+      controller.add(tAccounts);
+    },
+    expect: () => [AccountLoading(), AccountLoaded(tAccounts)],
+    errors: () => isEmpty,
+  );
 }
