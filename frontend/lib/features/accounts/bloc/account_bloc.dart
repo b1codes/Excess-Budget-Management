@@ -90,7 +90,7 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
   AccountBloc({required this.repository}) : super(AccountInitial()) {
     on<LoadAccounts>((event, emit) async {
       emit(AccountLoading());
-      await _subscription?.cancel();
+      _stopPolling();
       _subscription = repository.getAccountsStream().listen(
         (accounts) {
           add(_UpdateAccounts(accounts));
@@ -102,12 +102,8 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
     });
 
     on<ClearAccounts>((event, emit) {
-      // Emit before awaiting anything, so a load queued right behind this
-      // isn't overtaken.
-      final polling = _subscription;
-      _subscription = null;
+      _stopPolling();
       emit(AccountInitial());
-      return polling?.cancel();
     });
 
     on<_UpdateAccounts>((event, emit) {
@@ -148,9 +144,21 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
     });
   }
 
+  /// Stops the current poll without waiting for it.
+  ///
+  /// Regression: handlers awaited cancel(), which waits for a request already
+  /// in flight. When that request failed, its error was rethrown from the
+  /// handler, so a second load during a failing one crashed (Widgetbook's
+  /// error mode, once bulk entry loaded accounts too). A superseded poll's
+  /// result no longer matters, so it's dropped.
+  void _stopPolling() {
+    _subscription?.cancel().ignore();
+    _subscription = null;
+  }
+
   @override
   Future<void> close() {
-    _subscription?.cancel();
+    _stopPolling();
     return super.close();
   }
 }
