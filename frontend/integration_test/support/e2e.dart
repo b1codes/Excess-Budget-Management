@@ -18,6 +18,10 @@ import 'package:integration_test/integration_test.dart';
 /// password validators.
 const kPassword = 'e2e-Correct-Horse-1';
 
+/// A phone-sized window, for the compact layout (bottom navigation bar,
+/// details in bottom sheets).
+const kPhone = Size(390, 844);
+
 /// How long to wait for anything that crosses the network.
 const kNetworkTimeout = Duration(seconds: 20);
 
@@ -89,10 +93,19 @@ class E2eApp {
   /// Launches the app the way main() does. Pass [tokenStore] to keep the
   /// previous launch's session (an app restart); otherwise stored tokens are
   /// cleared first so the app starts signed out.
+  ///
+  /// [size] lays the app out as on a device of that logical size, e.g.
+  /// [kPhone]; by default it fills the browser window (the wide layout).
   static Future<E2eApp> launch(
     WidgetTester tester, {
     AuthTokenStore? tokenStore,
+    Size? size,
   }) async {
+    if (size != null) {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+    }
     final store = tokenStore ?? AuthTokenStore();
     if (tokenStore == null) await store.clear();
     final deps = bootstrap(tokenStore: store);

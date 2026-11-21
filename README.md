@@ -127,6 +127,7 @@ to `main`, and on demand. Each area has its own job, and each one has a matching
 | Frontend | `dart format`, `flutter analyze`, tests, coverage gate | `make fe-check fe-test-cov` |
 | Widgetbook | generated catalog is current, format, analyze, use-case smoke tests | `make wb-check` |
 | Infra | `terraform fmt -check` + `terraform validate` (no AWS credentials) | `make tf-check` |
+| E2E | critical user journeys in Chrome against the full stack | `make e2e` (no `make up` needed) |
 
 `make ci` runs all of them in sequence.
 
@@ -172,6 +173,52 @@ any fixtures) to the new shape. Don't loosen the checker.
 - `mocks.dart`: mocktail repository mocks and model builders for bloc tests.
 - `widget_harness.dart`: `pumpHarness` (the app theme plus providers) and
   `MockBloc`s for the app-wide blocs.
+
+**End-to-end journeys.** `frontend/integration_test/` drives the real web app in
+Chrome against a production-like backend: Django under gunicorn with `DEBUG` off,
+Postgres, and the Firestore emulator. Nothing is mocked. `make e2e` (the script is
+`frontend/tool/e2e.sh`, which CI also runs) does the whole thing:
+
+1. starts throwaway Postgres and Firestore emulator containers on their own ports,
+   so a running dev stack and its data are left alone;
+2. migrates and starts the API, with CORS limited to the test app's origin;
+3. starts chromedriver and runs the journeys with `flutter drive`;
+4. tears everything down, pass or fail.
+
+It needs Docker, Chrome, uv and Flutter. The script finds chromedriver through
+`CHROMEDRIVER`, then `$CHROMEWEBDRIVER` (set on GitHub runners), then your
+`PATH`. Failing all of those, it downloads one that matches your Chrome into
+`frontend/build/e2e/`, which needs Node.
+
+```bash
+make e2e                                          # every journey (about 3–4 min)
+make e2e ARGS=--dart-define=E2E_ONLY=Goals        # one group: Auth, Accounts,
+                                                  # Dashboard, Budget, Income,
+                                                  # Goals, Settings
+E2E_HEADED=1 make e2e                             # watch it in a real window
+E2E_KEEP_STACK=1 make e2e                         # leave the API up afterwards
+```
+
+When a journey fails, the output lists the text on screen at that moment.
+`frontend/build/e2e/` holds a screenshot of the failure, `backend.log` (gunicorn's
+access and error log) and `flutter-drive.log`. CI uploads that folder as the
+`e2e-results` artifact.
+
+Writing a journey (`frontend/integration_test/journeys/`):
+
+- Sign up a fresh user (`uniqueEmail`) in every journey, so no two journeys share
+  data and nothing needs wiping. Seed data you aren't testing through
+  `BackendProbe` (the API directly) to keep journeys short.
+- Check the server as well as the screen. After a UI action, assert what the API
+  stored with `eventually(...)` and `BackendProbe`.
+- Wait with `tester.waitFor` and `waitForGone`, not `pumpAndSettle`: requests
+  are real, and some screens poll.
+- Use `E2eApp.launch(tester, size: kPhone)` to cover the compact layout.
+- Register new groups in `integration_test/app_e2e_test.dart`. Flutter web
+  compiles one target per run, so that file is the single entry point.
+
+When a journey finds a bug, fix it with a regression test at the lowest layer that
+catches it (unit, bloc, widget or contract), as well as the journey.
 
 **Flutter version.** `frontend/.fvmrc` pins the Flutter SDK, and CI reads it. With
 [fvm](https://fvm.app) installed, the `make` targets use it automatically; otherwise
