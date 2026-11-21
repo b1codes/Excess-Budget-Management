@@ -14,6 +14,7 @@ import 'journeys/budget_journey.dart';
 import 'journeys/dashboard_journey.dart';
 import 'journeys/goals_journey.dart';
 import 'journeys/income_journey.dart';
+import 'journeys/settings_journey.dart';
 import 'support/e2e.dart';
 
 const _only = String.fromEnvironment('E2E_ONLY');
@@ -25,6 +26,7 @@ const _journeys = {
   'Budget': budgetJourneys,
   'Income': incomeJourneys,
   'Goals': goalsJourneys,
+  'Settings': settingsJourneys,
 };
 
 void main() {
