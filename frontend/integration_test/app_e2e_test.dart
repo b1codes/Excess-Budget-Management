@@ -12,6 +12,7 @@ import 'journeys/accounts_journey.dart';
 import 'journeys/auth_journey.dart';
 import 'journeys/budget_journey.dart';
 import 'journeys/dashboard_journey.dart';
+import 'journeys/goals_journey.dart';
 import 'journeys/income_journey.dart';
 import 'support/e2e.dart';
 
@@ -23,6 +24,7 @@ const _journeys = {
   'Dashboard': dashboardJourneys,
   'Budget': budgetJourneys,
   'Income': incomeJourneys,
+  'Goals': goalsJourneys,
 };
 
 void main() {
