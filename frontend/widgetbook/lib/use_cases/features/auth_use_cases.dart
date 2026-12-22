@@ -3,20 +3,11 @@ import 'package:frontend/core/theme/refractive_glass.dart';
 import 'package:frontend/features/auth/presentation/screens/login_screen.dart';
 import 'package:frontend/features/auth/presentation/screens/profile_screen.dart';
 import 'package:frontend/features/auth/presentation/screens/signup_screen.dart';
-import 'package:frontend/features/auth/presentation/widgets/auth0_mock_sheet.dart';
 import 'package:frontend/features/auth/presentation/widgets/branding_panel.dart';
 import 'package:frontend/features/auth/presentation/widgets/login_form.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 import '../../catalog/catalog_addons.dart';
-
-@widgetbook.UseCase(name: 'Default', type: Auth0MockSheet)
-Widget auth0MockSheet(BuildContext context) {
-  return Align(
-    alignment: Alignment.bottomCenter,
-    child: Auth0MockSheet(onLogin: (_) {}),
-  );
-}
 
 @widgetbook.UseCase(name: 'Default', type: BrandingPanel)
 Widget brandingPanel(BuildContext context) => const BrandingPanel();

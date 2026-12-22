@@ -6,7 +6,6 @@ from unittest.mock import patch
 
 import jwt
 import pytest
-from django.conf import settings
 from django.core import mail
 from django.test import Client
 from ninja_jwt.tokens import AccessToken, RefreshToken
@@ -204,20 +203,23 @@ def test_simultaneous_signups_for_one_address_conflict(anon_api, user):
     assert r.status_code == 409
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "CU-86bd3g3df: signup doesn't verify the email address, so a stranger can "
-        "register someone else's, wait for them to sign in with Auth0, and share the "
-        "account through the password they chose. Needs email verification at signup."
-    ),
-)
-def test_password_set_before_the_owner_proved_the_address_stops_working(anon_api):
-    victim = {"email": "victim@example.com", "password": "strangers-pass"}
-    assert anon_api.post("/auth/signup", victim).status_code == 201
-    token = jwt.encode({"email": victim["email"], "email_verified": True}, None, algorithm="none")
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(settings, "DEBUG", True)
-        mp.setattr(settings, "AUTH0_ALLOW_MOCK_TOKENS", True)
-        assert anon_api.post("/auth/auth0", {"token": token}).status_code == 200
-    assert anon_api.post("/auth/login", victim).status_code == 401
+def test_reset_goes_to_the_exact_address_when_a_case_variant_exists(anon_api, user):
+    # Such pairs can remain from before signup refused them.
+    variant = User.objects.create_user(email="ALICE@example.com", password="variantpass!")
+    for account in (user, variant):
+        anon_api.post("/auth/password-reset/request", {"email": account.email})
+        assert mail.outbox[-1].to == [account.email]
+
+
+def test_account_without_a_password_gets_in_through_a_reset(anon_api):
+    # Accounts made by the former Auth0 login have no usable password. Proving
+    # they own the address is how they get one.
+    user = User(email="former-auth0@example.com")
+    user.set_unusable_password()
+    user.save()
+    assert _login(anon_api, user, "").status_code == 401
+
+    anon_api.post("/auth/password-reset/request", {"email": user.email})
+    token = mail.outbox[0].body.split("token=")[1].split()[0]
+    assert _reset(anon_api, token).status_code == 204
+    assert _login(anon_api, user, NEW_PASSWORD).status_code == 200

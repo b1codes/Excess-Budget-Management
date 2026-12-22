@@ -155,8 +155,6 @@ it's stale. Both sides are tested against it:
   is run against `ContractServer`, which rejects undocumented paths, methods and
   query parameters, and request bodies that break their schema. Decimal fields
   must be sent as strings ("12.50"), not JSON numbers.
-- Auth0: `apps/users/tests/test_auth0_provider_contract.py` verifies login
-  against Auth0's JWKS format and token claims.
 
 If a frontend contract test fails after an API change, update the client (and
 any fixtures) to the new shape. Don't loosen the checker.

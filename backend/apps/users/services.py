@@ -1,5 +1,3 @@
-import logging
-
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
@@ -9,7 +7,7 @@ from django.core.exceptions import ValidationError
 from ninja_jwt.tokens import RefreshToken
 from ninja_jwt.exceptions import TokenError
 from .models import User, Profile
-from apps.common.exceptions import AppError, AuthError, ConflictError, UpstreamError
+from apps.common.exceptions import AppError, AuthError, ConflictError
 from apps.common.throttling import enforce, record, refuse_if_blocked
 from .tokens import (
     SESSION_CLAIM,
@@ -18,8 +16,6 @@ from .tokens import (
     parse_reset_token,
     password_fingerprint,
 )
-
-logger = logging.getLogger(__name__)
 
 
 def find_user_by_email(email: str) -> User | None:
@@ -121,93 +117,3 @@ def confirm_password_reset(token: str, new_password: str) -> None:
     check_password_strength(new_password, user)
     user.set_password(new_password)
     user.save(update_fields=["password"])
-
-
-def _decode_mock_token(token: str) -> dict | None:
-    """The claims of an unsigned token from the app's mock sign-in sheet, or
-    None if this isn't one, or if mock tokens aren't allowed here.
-
-    Needs both the opt-in and DEBUG, so a stray environment variable can't open
-    a production server. Signed tokens always go through real verification.
-    """
-    import jwt
-
-    if not (settings.AUTH0_ALLOW_MOCK_TOKENS and settings.DEBUG):
-        return None
-    if jwt.get_unverified_header(token).get("alg") != "none":
-        return None
-    return jwt.decode(token, options={"verify_signature": False})
-
-
-def _verify_auth0_token(token: str) -> dict:
-    import jwt
-
-    domain, audience = settings.AUTH0_DOMAIN, settings.AUTH0_AUDIENCE
-    try:
-        claims = _decode_mock_token(token)
-        if claims is not None:
-            return claims
-        if not domain or not audience:
-            # Without a tenant there is no key to check against. Never fall
-            # back to trusting the token.
-            raise AuthError("Auth0 login is not available.")
-        signing_key = jwt.PyJWKClient(
-            f"https://{domain}/.well-known/jwks.json"
-        ).get_signing_key_from_jwt(token)
-        return jwt.decode(
-            token,
-            signing_key.key,
-            algorithms=["RS256"],
-            audience=audience,
-            issuer=f"https://{domain}/",
-            options={"require": ["exp", "aud", "iss"]},
-        )
-    except jwt.PyJWKClientConnectionError as e:
-        logger.error("Could not fetch Auth0's signing keys: %s", e)
-        raise UpstreamError("Auth0 is unavailable. Please try again.") from e
-    except jwt.PyJWTError as e:
-        # The reason (wrong audience, unknown key, ...) helps whoever is
-        # forging tokens, so it's logged and not returned.
-        logger.warning("Rejected an Auth0 token: %s", e)
-        raise AuthError("Invalid Auth0 token.") from e
-
-
-def authenticate_auth0_token(token: str) -> User:
-    payload = _verify_auth0_token(token)
-
-    email = payload.get("email")
-    if not email or not isinstance(email, str):
-        raise AuthError("Auth0 token does not contain an email address.")
-    # The email is what links an Auth0 identity to an account, and anyone can
-    # sign up to Auth0 with someone else's address. Required for new accounts
-    # too: otherwise a stranger could claim an address before its owner signs
-    # up, and an honest user would get in once, then be locked out by this same
-    # check on their second login.
-    if payload.get("email_verified") is not True:
-        raise AuthError("Verify your email address with Auth0, then sign in again.")
-
-    name = payload.get("name") or payload.get("nickname") or ""
-    picture = payload.get("picture") or ""
-
-    with transaction.atomic():
-        user = find_user_by_email(email)
-        if user is None:
-            user = User(email=User.objects.normalize_email(email))
-            user.set_unusable_password()
-            user.save()
-            Profile.objects.create(user=user, full_name=name, avatar_url=picture)
-        elif not user.is_active:
-            raise AuthError("Invalid Auth0 token.")
-        else:
-            profile, _ = Profile.objects.get_or_create(user=user)
-            updated = False
-            if not profile.full_name and name:
-                profile.full_name = name
-                updated = True
-            if not profile.avatar_url and picture:
-                profile.avatar_url = picture
-                updated = True
-            if updated:
-                profile.save()
-
-    return user

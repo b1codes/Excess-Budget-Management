@@ -20,8 +20,6 @@ PRODUCTION = {
     "DJANGO_ALLOWED_HOSTS": "api.example.com",
     "DJANGO_NUM_PROXIES": "1",
     "CORS_ALLOWED_ORIGINS": "https://app.example.com",
-    "AUTH0_DOMAIN": "tenant.us.auth0.com",
-    "AUTH0_AUDIENCE": "https://api.example.com/",
     "EMAIL_BACKEND": "django.core.mail.backends.smtp.EmailBackend",
     "PASSWORD_RESET_URL_TEMPLATE": "https://app.example.com/reset?token={token}",
 }
@@ -55,13 +53,12 @@ def test_production_is_hardened_by_default():
     assert s["SECURE_PROXY_SSL_HEADER"] == ("HTTP_X_FORWARDED_PROTO", "https")
     assert s["SECURE_HSTS_SECONDS"] == 31536000
     assert s["SESSION_COOKIE_SECURE"] and s["CSRF_COOKIE_SECURE"]
-    assert s["AUTH0_ALLOW_MOCK_TOKENS"] is False
     assert s["ADMIN_ENABLED"] is False
     assert all(isinstance(rate, Rate) for rate in s["THROTTLE_RATES"].values())
 
 
 def test_local_development_works_over_http():
-    s = load(DJANGO_DEBUG="true", DJANGO_NUM_PROXIES="")
+    s = load(DJANGO_DEBUG="true", DJANGO_NUM_PROXIES="", DJANGO_ADMIN_ENABLED="yes")
     assert s["SECURE_SSL_REDIRECT"] is False
     assert s["SECURE_HSTS_SECONDS"] == 0
     assert not s["SESSION_COOKIE_SECURE"] and not s["CSRF_COOKIE_SECURE"]
@@ -118,23 +115,15 @@ def test_a_proper_production_environment_passes_every_check():
     assert problems() == set()
 
 
-def test_auth0_is_optional():
-    assert problems(AUTH0_DOMAIN="", AUTH0_AUDIENCE="") == set()
-
-
 @pytest.mark.parametrize(
     "env,expected",
     [
-        ({"AUTH0_ALLOW_MOCK_TOKENS": "true"}, "common.E001"),
-        ({"DJANGO_SECRET_KEY": "replace-me-with-a-long-random-string"}, "common.E002"),
-        ({"JWT_SIGNING_KEY": "short"}, "common.E002"),
+        ({"DJANGO_SECRET_KEY": "replace-me-with-a-long-random-string"}, "common.E001"),
+        ({"JWT_SIGNING_KEY": "short"}, "common.E001"),
         ({"JWT_SIGNING_KEY": ""}, "common.W001"),
-        ({"DJANGO_ALLOWED_HOSTS": "api.example.com,*"}, "common.E003"),
+        ({"DJANGO_ALLOWED_HOSTS": "api.example.com,*"}, "common.E002"),
         ({"DJANGO_ALLOWED_HOSTS": ""}, "security.W020"),
         ({"CORS_ALLOWED_ORIGINS": "http://app.example.com"}, "common.W002"),
-        ({"AUTH0_DOMAIN": ""}, "common.E005"),
-        ({"AUTH0_AUDIENCE": ""}, "common.E005"),
-        ({"AUTH0_DOMAIN": "https://tenant.us.auth0.com/"}, "common.E006"),
         ({"EMAIL_BACKEND": "django.core.mail.backends.console.EmailBackend"}, "common.W003"),
         ({"PASSWORD_RESET_URL_TEMPLATE": "http://localhost:3000/r?token={token}"}, "common.W004"),
         ({"THROTTLE_LOGIN": "off"}, "common.W005"),
@@ -156,7 +145,7 @@ def test_settings_without_an_environment_variable_are_checked_too():
         }
     ):
         ids = {p.id for p in run_checks(tags=["security"], include_deployment_checks=True)}
-    assert {"common.E004", "common.E007"} <= ids
+    assert {"common.E003", "common.E004"} <= ids
 
 
 # --- Responses ------------------------------------------------------------------

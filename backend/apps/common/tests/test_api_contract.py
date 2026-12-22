@@ -28,7 +28,6 @@ PUBLIC_ROUTES = {
     ("GET", "/api/v1/health"),
     ("POST", "/api/v1/auth/signup"),
     ("POST", "/api/v1/auth/login"),
-    ("POST", "/api/v1/auth/auth0"),
     ("POST", "/api/v1/auth/refresh"),
     ("POST", "/api/v1/auth/password-reset/request"),
     ("POST", "/api/v1/auth/password-reset/confirm"),

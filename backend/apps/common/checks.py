@@ -2,7 +2,7 @@
 
 Run them with `python manage.py check --deploy --fail-level WARNING`, along
 with Django's own. Errors are holes; warnings are things to put right before
-real users arrive. Only common.E001 also runs outside --deploy.
+real users arrive.
 """
 
 from urllib.parse import urlparse
@@ -15,20 +15,6 @@ _MIN_KEY_LENGTH = 32
 _PLACEHOLDERS = ("replace-me", "changeme", "change-me", "test-only", "django-insecure")
 
 
-@register(Tags.security)
-def check_mock_tokens(app_configs, **kwargs):
-    if settings.AUTH0_ALLOW_MOCK_TOKENS and not settings.DEBUG:
-        return [
-            Error(
-                "AUTH0_ALLOW_MOCK_TOKENS is on with DEBUG off.",
-                hint="Mock tokens let anyone log in as anyone. They're ignored without "
-                "DEBUG, but the variable has no place in this environment: unset it.",
-                id="common.E001",
-            )
-        ]
-    return []
-
-
 @register(Tags.security, deploy=True)
 def check_signing_keys(app_configs, **kwargs):
     problems = []
@@ -39,7 +25,7 @@ def check_signing_keys(app_configs, **kwargs):
                 Error(
                     f"{name} is a placeholder or shorter than {_MIN_KEY_LENGTH} characters.",
                     hint="Generate one: python -c 'import secrets; print(secrets.token_urlsafe(64))'",
-                    id="common.E002",
+                    id="common.E001",
                 )
             )
     if jwt_key == settings.SECRET_KEY:
@@ -59,10 +45,10 @@ def check_hosts(app_configs, **kwargs):
     # An empty list is Django's own security.W020.
     if any(host in ("*", ".") for host in settings.ALLOWED_HOSTS):
         problems.append(
-            Error("DJANGO_ALLOWED_HOSTS accepts any host.", hint="List them.", id="common.E003")
+            Error("DJANGO_ALLOWED_HOSTS accepts any host.", hint="List them.", id="common.E002")
         )
     if getattr(settings, "CORS_ALLOW_ALL_ORIGINS", False):
-        problems.append(Error("CORS allows every origin.", id="common.E004"))
+        problems.append(Error("CORS allows every origin.", id="common.E003"))
     insecure = [o for o in settings.CORS_ALLOWED_ORIGINS if urlparse(o).scheme != "https"]
     if insecure:
         problems.append(
@@ -72,23 +58,6 @@ def check_hosts(app_configs, **kwargs):
             )
         )
     return problems
-
-
-@register(Tags.security, deploy=True)
-def check_auth0(app_configs, **kwargs):
-    # Neither set is fine: Auth0 login is then refused.
-    domain, audience = settings.AUTH0_DOMAIN, settings.AUTH0_AUDIENCE
-    if bool(domain) != bool(audience):
-        return [
-            Error(
-                "Only one of AUTH0_DOMAIN and AUTH0_AUDIENCE is set, so every Auth0 login "
-                "will be refused.",
-                id="common.E005",
-            )
-        ]
-    if "/" in domain:
-        return [Error("AUTH0_DOMAIN must be a bare host name.", id="common.E006")]
-    return []
 
 
 @register(Tags.security, deploy=True)
@@ -121,7 +90,7 @@ def check_throttling(app_configs, **kwargs):
             Error(
                 "Rate limits need a cache that all workers share.",
                 hint=f"{backend} is private to each process.",
-                id="common.E007",
+                id="common.E004",
             )
         )
     return problems

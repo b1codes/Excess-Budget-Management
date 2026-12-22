@@ -92,38 +92,6 @@
         }
       }
     },
-    "/api/v1/auth/auth0": {
-      "post": {
-        "operationId": "apps_users_api_auth0_login",
-        "summary": "Login/signup with Auth0 token",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthResultOut"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "auth"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Auth0LoginIn"
-              }
-            }
-          },
-          "required": true
-        }
-      }
-    },
     "/api/v1/auth/refresh": {
       "post": {
         "operationId": "apps_users_api_refresh",
@@ -2177,19 +2145,6 @@
           "password"
         ],
         "title": "LoginIn",
-        "type": "object"
-      },
-      "Auth0LoginIn": {
-        "properties": {
-          "token": {
-            "title": "Token",
-            "type": "string"
-          }
-        },
-        "required": [
-          "token"
-        ],
-        "title": "Auth0LoginIn",
         "type": "object"
       },
       "TokenPairOut": {

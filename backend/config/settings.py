@@ -145,7 +145,6 @@ THROTTLE_RATES = {
     # Failed attempts per account, wherever they come from.
     "login_account": env_rate("THROTTLE_LOGIN_ACCOUNT", "20/15m"),
     "signup": env_rate("THROTTLE_SIGNUP", "10/h"),
-    "auth0": env_rate("THROTTLE_AUTH0", "20/m"),
     "refresh": env_rate("THROTTLE_REFRESH", "60/m"),
     "password_reset_request": env_rate("THROTTLE_PASSWORD_RESET_REQUEST", "10/h"),
     # Emails sent to one address.
@@ -195,14 +194,6 @@ NINJA_JWT = {
 
 # Third-party keys
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
-
-# Auth0 settings
-AUTH0_DOMAIN = os.environ.get("AUTH0_DOMAIN", "")
-AUTH0_AUDIENCE = os.environ.get("AUTH0_AUDIENCE", "")
-# Local development only: accept the unsigned tokens made by the app's mock
-# sign-in sheet (--dart-define=AUTH0_MOCK=true). Anyone could then log in as
-# anyone, so it's ignored unless DEBUG is on, and a system check rejects it.
-AUTH0_ALLOW_MOCK_TOKENS = env_bool("AUTH0_ALLOW_MOCK_TOKENS", default=False)
 
 # CORS (django-cors-headers). The web build is served from its own origin
 # (S3 + CloudFront, or `flutter run -d chrome` locally), so every API call is

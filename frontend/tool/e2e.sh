@@ -134,8 +134,8 @@ export DATABASE_URL="postgres://postgres:postgres@localhost:$DB_PORT/excess"
 export FIRESTORE_EMULATOR_HOST="localhost:$FIRESTORE_PORT"
 export GOOGLE_CLOUD_PROJECT="$PROJECT"
 export CORS_ALLOWED_ORIGINS="http://localhost:$WEB_PORT"
-# No third-party services: journeys never reach Auth0 or Gemini.
-export AUTH0_DOMAIN="" AUTH0_AUDIENCE="" AUTH0_ALLOW_MOCK_TOKENS=false GEMINI_API_KEY=""
+# No third-party services: journeys never reach Gemini.
+export GEMINI_API_KEY=""
 # Everything here speaks plain HTTP, directly to gunicorn.
 export DJANGO_SECURE_SSL=false DJANGO_NUM_PROXIES=0
 # Every journey signs up and in from this one address, far faster than a person.

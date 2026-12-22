@@ -65,7 +65,6 @@ def _login(client, email="alice@example.com", password="wrong"):
 BODIES = {
     "signup": ("/auth/signup", {"email": "not-an-email"}),
     "login": ("/auth/login", {"email": "a@example.com", "password": "x"}),
-    "auth0": ("/auth/auth0", {"token": "x"}),
     "refresh": ("/auth/refresh", {"refresh": "x"}),
     "password_reset_request": ("/auth/password-reset/request", {"email": "a@example.com"}),
     "password_reset_confirm": ("/auth/password-reset/confirm", {"token": "x"}),
