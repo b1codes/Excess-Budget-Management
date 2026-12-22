@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:frontend/core/api/api_client.dart';
+import 'package:frontend/core/breakpoints.dart';
 import 'package:frontend/core/utils/optional.dart';
 import 'package:frontend/features/accounts/presentation/screens/accounts_screen.dart';
 import 'package:frontend/features/auth/presentation/screens/profile_screen.dart';
@@ -71,7 +72,8 @@ Widget metricCard(BuildContext context) {
   return ComponentFrame(
     maxWidth: 360,
     child: AspectRatio(
-      aspectRatio: 2.2, // Matches the Overview metrics grid.
+      // Matches the Overview metrics grid.
+      aspectRatio: 2.2 / context.textScale,
       child: MetricCard(
         title: context.knobs.string(label: 'Title', initialValue: 'Net Worth'),
         value: context.knobs.string(label: 'Value', initialValue: r'$32,211'),
@@ -94,6 +96,7 @@ Widget metricCard(BuildContext context) {
                 borderRadius: BorderRadius.circular(4),
                 child: LinearProgressIndicator(
                   value: progress,
+                  semanticsLabel: 'Progress',
                   minHeight: 6,
                   backgroundColor: color.withValues(alpha: 0.1),
                   valueColor: AlwaysStoppedAnimation(color),
