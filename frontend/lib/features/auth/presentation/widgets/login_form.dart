@@ -5,6 +5,7 @@ import '../../bloc/auth_bloc.dart';
 import '../../bloc/auth_event.dart';
 import '../../bloc/auth_state.dart';
 import 'auth0_mock_sheet.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 
 class LoginForm extends StatefulWidget {
   const LoginForm({super.key});
@@ -68,7 +69,7 @@ class _LoginFormState extends State<LoginForm> {
                   fontWeight: FontWeight.bold,
                 ),
                 textAlign: TextAlign.center,
-              ),
+              ).asHeading(),
               const SizedBox(height: 8),
               Text(
                 'Enter your details to access your account.',
@@ -102,6 +103,9 @@ class _LoginFormState extends State<LoginForm> {
                           ? Icons.visibility
                           : Icons.visibility_off,
                     ),
+                    tooltip: _obscurePassword
+                        ? 'Show password'
+                        : 'Hide password',
                     onPressed: () {
                       setState(() {
                         _obscurePassword = !_obscurePassword;
@@ -149,6 +153,7 @@ class _LoginFormState extends State<LoginForm> {
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
                           color: Colors.white,
+                          semanticsLabel: 'Logging in',
                         ),
                       )
                     : const Text('Login', style: TextStyle(fontSize: 16)),

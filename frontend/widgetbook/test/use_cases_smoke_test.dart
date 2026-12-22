@@ -5,6 +5,9 @@ import 'package:widgetbook_workspace/catalog/catalog_addons.dart';
 import 'package:widgetbook_workspace/fakes/fake_backend.dart';
 import 'package:widgetbook_workspace/main.directories.g.dart';
 
+import '../../test/helpers/app_fonts.dart';
+import 'helpers/use_cases.dart';
+
 /// Renders every generated use case inside the real Widgetbook shell and
 /// fails on any thrown exception or layout overflow.
 ///
@@ -12,14 +15,9 @@ import 'package:widgetbook_workspace/main.directories.g.dart';
 /// constructor, new required provider, overflowing layout) fails CI instead
 /// of silently rendering an error box in the catalog.
 void main() {
-  final useCases = <WidgetbookUseCase>[];
-  void collect(WidgetbookNode node) {
-    if (node is WidgetbookUseCase) useCases.add(node);
-    node.children?.forEach(collect);
-  }
+  setUpAll(loadAppFonts);
 
-  // Building the root links each node to its parent, which `path` relies on.
-  WidgetbookRoot(children: directories).children!.forEach(collect);
+  final useCases = collectUseCases();
 
   test('catalog is not empty', () => expect(useCases, isNotEmpty));
 
@@ -41,23 +39,6 @@ void main() {
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.reset);
 
-          // flutter_test renders every glyph as a 1em square ("FlutterTest"
-          // font) and the app's Google Fonts can't load offline, so text is
-          // far wider than in the real app and overflow assertions here are
-          // not trustworthy. Log them; fail on everything else. Visual
-          // layout is reviewed in the rendered catalog instead.
-          final originalOnError = FlutterError.onError;
-          FlutterError.onError = (details) {
-            if (details.exceptionAsString().contains('RenderFlex overflowed')) {
-              debugPrint(
-                'overflow (test font): ${details.exceptionAsString()}',
-              );
-              return;
-            }
-            originalOnError?.call(details);
-          };
-          addTearDown(() => FlutterError.onError = originalOnError);
-
           await tester.pumpWidget(
             Widgetbook.material(
               initialRoute: '/?path=${useCase.path}',
@@ -68,16 +49,11 @@ void main() {
               ),
             ),
           );
-          // Let fake requests resolve and entry animations finish. Fixed
-          // pumps rather than pumpAndSettle: spinners never settle.
-          for (var i = 0; i < 10; i++) {
-            await tester.pump(const Duration(milliseconds: 100));
-          }
+          await settleUseCase(tester);
 
           expect(tester.takeException(), isNull);
 
-          // Dispose the tree so blocs close and their polling timers cancel.
-          await tester.pumpWidget(const SizedBox.shrink());
+          await unmountUseCase(tester);
         });
       }
     });

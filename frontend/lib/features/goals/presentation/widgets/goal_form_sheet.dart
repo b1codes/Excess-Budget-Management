@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../models/goal.dart';
 import '../../../accounts/bloc/account_bloc.dart';
+import '../../../../core/breakpoints.dart';
 import '../../../../core/utils/validation_utils.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 
 class GoalFormSheet extends StatefulWidget {
   final Goal? goal;
@@ -80,7 +82,7 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
-                ),
+                ).asHeading(),
                 const SizedBox(height: 24),
                 TextFormField(
                   controller: _nameController,
@@ -102,6 +104,8 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  isDense: !context.hasLargeText,
                   initialValue: _type,
                   decoration: const InputDecoration(labelText: 'Goal Horizon'),
                   items: const [
@@ -184,20 +188,22 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                                   color: Colors.amber.withValues(alpha: 0.3),
                                 ),
                               ),
-                              child: const Row(
+                              child: Row(
                                 children: [
-                                  Icon(
+                                  const Icon(
                                     Icons.info_outline,
                                     size: 20,
                                     color: Colors.amber,
                                   ),
-                                  SizedBox(width: 12),
+                                  const SizedBox(width: 12),
                                   Expanded(
                                     child: Text(
                                       'When synced, manual progress updates will be disabled. Progress is the sum of linked account balances.',
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: Colors.amber,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurface,
                                       ),
                                     ),
                                   ),

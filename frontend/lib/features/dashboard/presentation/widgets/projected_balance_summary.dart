@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../accounts/bloc/account_bloc.dart';
 import '../../../budget/bloc/bulk_expenses_bloc.dart';
 import '../../../income/bloc/bulk_income_bloc.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 
 class ProjectedBalanceSummary extends StatelessWidget {
   const ProjectedBalanceSummary({super.key});
@@ -47,7 +48,7 @@ class ProjectedBalanceSummary extends StatelessWidget {
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
-                      ),
+                      ).asHeading(),
                       const SizedBox(height: 8),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
@@ -88,7 +89,11 @@ class ProjectedBalanceSummary extends StatelessWidget {
                                           context,
                                         ).textTheme.bodySmall,
                                       ),
-                                      const Icon(Icons.arrow_forward, size: 12),
+                                      const Icon(
+                                        Icons.arrow_forward,
+                                        size: 12,
+                                        semanticLabel: 'becomes',
+                                      ),
                                       Text(
                                         currencyFormat.format(projected),
                                         style: Theme.of(context)

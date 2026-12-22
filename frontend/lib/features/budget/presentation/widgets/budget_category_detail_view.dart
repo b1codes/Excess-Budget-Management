@@ -10,6 +10,7 @@ import '../../models/expense.dart';
 import '../../../income/models/income.dart';
 import 'budget_category_form_sheet.dart';
 import '../../repositories/budget_repository.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 
 class BudgetCategoryDetailView extends StatelessWidget {
   final BudgetCategory category;
@@ -63,11 +64,13 @@ class BudgetCategoryDetailView extends StatelessWidget {
                 leading: IconButton(
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.of(context).pop(),
+                  tooltip: 'Close',
                 ),
                 actions: [
                   IconButton(
                     icon: const Icon(Icons.edit_outlined),
                     onPressed: () => _showEditForm(context, currentCategory),
+                    tooltip: 'Edit Category',
                   ),
                   IconButton(
                     icon: Icon(
@@ -76,11 +79,16 @@ class BudgetCategoryDetailView extends StatelessWidget {
                     ),
                     onPressed: () =>
                         _showDeleteDialog(context, currentCategory),
+                    tooltip: 'Delete Category',
                   ),
                 ],
               ),
               body: state.isLoading && state.category == null
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        semanticsLabel: 'Loading',
+                      ),
+                    )
                   : _buildContent(
                       context,
                       state,
@@ -133,13 +141,13 @@ class BudgetCategoryDetailView extends StatelessWidget {
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
-                ),
+                ).asHeading(),
                 Text(
                   category.type == BudgetCategoryType.income
                       ? 'Income Category'
                       : 'Expense Category',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.outline,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -155,7 +163,7 @@ class BudgetCategoryDetailView extends StatelessWidget {
             style: Theme.of(
               context,
             ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-          ),
+          ).asHeading(),
           const SizedBox(height: 16),
           _buildProgressCard(context, category, percent, color, formatCurrency),
           const SizedBox(height: 40),
@@ -170,13 +178,16 @@ class BudgetCategoryDetailView extends StatelessWidget {
                   style: Theme.of(
                     context,
                   ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                ),
+                ).asHeading(),
               ),
               if (state.isLoading)
                 const SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    semanticsLabel: 'Refreshing',
+                  ),
                 ),
             ],
           ),
@@ -224,16 +235,13 @@ class BudgetCategoryDetailView extends StatelessWidget {
                             ? 'Saved'
                             : 'Spent',
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: Theme.of(context).colorScheme.outline,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                       Text(
                         format.format(category.spentAmount),
                         style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: color,
-                            ),
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -246,7 +254,7 @@ class BudgetCategoryDetailView extends StatelessWidget {
                       Text(
                         'Goal / Limit',
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: Theme.of(context).colorScheme.outline,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                       Text(
@@ -273,7 +281,9 @@ class BudgetCategoryDetailView extends StatelessWidget {
                   ),
                 ),
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 500),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 500),
                   height: 12,
                   width: (MediaQuery.of(context).size.width - 96) * percent,
                   decoration: BoxDecoration(
@@ -297,19 +307,22 @@ class BudgetCategoryDetailView extends StatelessWidget {
                   '${(percent * 100).toStringAsFixed(0)}%',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                Text(
-                  category.type == BudgetCategoryType.income
-                      ? (remaining <= 0
-                            ? 'Goal Reached!'
-                            : '${format.format(remaining)} remaining')
-                      : (remaining < 0
-                            ? '${format.format(remaining.abs())} over budget'
-                            : '${format.format(remaining)} remaining'),
-                  style: TextStyle(
-                    color: isOver
-                        ? Theme.of(context).colorScheme.error
-                        : Theme.of(context).colorScheme.outline,
-                    fontWeight: isOver ? FontWeight.bold : FontWeight.normal,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    category.type == BudgetCategoryType.income
+                        ? (remaining <= 0
+                              ? 'Goal Reached!'
+                              : '${format.format(remaining)} remaining')
+                        : (remaining < 0
+                              ? '${format.format(remaining.abs())} over budget'
+                              : '${format.format(remaining)} remaining'),
+                    style: TextStyle(
+                      color: isOver
+                          ? Theme.of(context).colorScheme.error
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontWeight: isOver ? FontWeight.bold : FontWeight.normal,
+                    ),
                   ),
                 ),
               ],
@@ -348,7 +361,9 @@ class BudgetCategoryDetailView extends StatelessWidget {
             Text(
               'No transactions found for this category',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Theme.of(context).colorScheme.outline),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),

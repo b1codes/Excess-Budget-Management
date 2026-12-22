@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../../../core/breakpoints.dart';
-import '../../../../core/theme/llc_theme.dart';
 import '../../../../core/theme/refractive_glass.dart';
 import '../../../../core/theme/thermal_glow.dart';
 import '../../models/goal.dart';
@@ -40,6 +39,10 @@ class GoalCard extends StatelessWidget {
                   : null,
             ),
             child: ListTile(
+              // For screen readers. The border is what shows it, so keep the
+              // text the same color.
+              selected: isSelected,
+              selectedColor: colorScheme.onSurface,
               title: Row(
                 children: [
                   Expanded(
@@ -54,10 +57,11 @@ class GoalCard extends StatelessWidget {
                   ),
                   if (isCompleted) ...[
                     const SizedBox(width: 4),
-                    const Icon(
+                    Icon(
                       Icons.check_circle,
-                      color: LLCColors.affirmMint,
+                      color: colorScheme.tertiary,
                       size: 16,
+                      semanticLabel: 'Completed',
                     ),
                   ],
                   if (goal.accountIds.isNotEmpty) ...[
@@ -82,7 +86,8 @@ class GoalCard extends StatelessWidget {
                     child: LinearProgressIndicator(
                       value: progress.clamp(0.0, 1.0),
                       backgroundColor: colorScheme.surfaceContainerHighest,
-                      color: isCompleted ? LLCColors.affirmMint : null,
+                      color: isCompleted ? colorScheme.tertiary : null,
+                      semanticsLabel: 'Progress',
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -113,6 +118,7 @@ class GoalCard extends StatelessWidget {
                         color: colorScheme.onSurfaceVariant,
                       ),
                       onPressed: onDelete,
+                      tooltip: 'Delete ${goal.name}',
                     )
                   : null,
             ),

@@ -9,6 +9,7 @@ import '../../bloc/account_detail_event.dart';
 import '../../bloc/account_detail_state.dart';
 import '../../models/account.dart';
 import '../../repositories/account_repository.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 
 class AccountForm extends StatefulWidget {
   final Account? account;
@@ -146,7 +147,9 @@ class AccountDetailView extends StatelessWidget {
         child: BlocBuilder<AccountDetailBloc, AccountDetailState>(
           builder: (context, state) {
             if (state.isLoading && state.account == null) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(
+                child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+              );
             }
 
             if (state.isEditing) {
@@ -190,7 +193,7 @@ class AccountDetailView extends StatelessWidget {
           Text(
             'Edit Account',
             style: Theme.of(context).textTheme.headlineSmall,
-          ),
+          ).asHeading(),
           const SizedBox(height: 24),
           AccountForm(
             account: state.account ?? account,
@@ -226,11 +229,11 @@ class AccountDetailView extends StatelessWidget {
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
-              ),
+              ).asHeading(),
               Text(
                 'Personal Account',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.outline,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -324,7 +327,7 @@ class AccountDetailView extends StatelessWidget {
           style: Theme.of(
             context,
           ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-        ),
+        ).asHeading(),
         const SizedBox(height: 16),
         if (transactions.isEmpty)
           Padding(
@@ -341,7 +344,7 @@ class AccountDetailView extends StatelessWidget {
                   Text(
                     'No transactions yet',
                     style: TextStyle(
-                      color: Theme.of(context).colorScheme.outline,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -412,7 +415,7 @@ class AccountDetailView extends StatelessWidget {
           style: Theme.of(
             context,
           ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-        ),
+        ).asHeading(),
         const SizedBox(height: 16),
         _buildTimelineItem(
           context,
@@ -479,14 +482,13 @@ class AccountDetailView extends StatelessWidget {
                     child: Text(
                       title,
                       style: const TextStyle(fontWeight: FontWeight.bold),
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   const SizedBox(width: 8),
                   Text(
                     date,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.outline,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -494,7 +496,7 @@ class AccountDetailView extends StatelessWidget {
               Text(
                 subtitle,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.outline,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: 24),

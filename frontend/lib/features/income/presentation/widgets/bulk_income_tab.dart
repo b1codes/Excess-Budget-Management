@@ -6,8 +6,11 @@ import '../../../accounts/bloc/account_bloc.dart';
 import '../../../accounts/models/account.dart';
 import '../../../budget/bloc/budget_bloc.dart';
 import '../../../budget/models/budget_category.dart';
+import '../../../../core/breakpoints.dart';
+import '../../../../core/widgets/field_pair.dart';
 import '../../../../core/utils/optional.dart';
 import '../../../../core/utils/validation_utils.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 
 class BulkIncomeTab extends StatefulWidget {
   const BulkIncomeTab({super.key});
@@ -33,7 +36,7 @@ class _BulkIncomeTabState extends State<BulkIncomeTab> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(state.submissionError!),
-              backgroundColor: Colors.red,
+              backgroundColor: Theme.of(context).colorScheme.error,
             ),
           );
         }
@@ -67,12 +70,12 @@ class _BulkIncomeTabState extends State<BulkIncomeTab> {
                                   style: Theme.of(
                                     context,
                                   ).textTheme.titleMedium,
-                                ),
+                                ).asHeading(),
                                 const Spacer(),
                                 IconButton(
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.delete_outline,
-                                    color: Colors.red,
+                                    color: Theme.of(context).colorScheme.error,
                                   ),
                                   tooltip: 'Remove row',
                                   onPressed: () => context
@@ -82,53 +85,44 @@ class _BulkIncomeTabState extends State<BulkIncomeTab> {
                               ],
                             ),
                             const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextFormField(
-                                    initialValue: row.amount?.toString(),
-                                    decoration: const InputDecoration(
-                                      labelText: 'Amount',
-                                      prefixText: '\$',
-                                    ),
-                                    keyboardType:
-                                        const TextInputType.numberWithOptions(
-                                          decimal: true,
-                                        ),
-                                    validator: ValidationUtils.validateAmount,
-                                    onChanged: (val) =>
-                                        context.read<BulkIncomeBloc>().add(
-                                          UpdateIncomeRow(
-                                            rowId: row.id,
-                                            amount: Wrapped(
-                                              double.tryParse(val),
-                                            ),
-                                          ),
-                                        ),
-                                  ),
+                            FieldPair(
+                              first: TextFormField(
+                                initialValue: row.amount?.toString(),
+                                decoration: const InputDecoration(
+                                  labelText: 'Amount',
+                                  prefixText: '\$',
                                 ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: TextFormField(
-                                    initialValue: row.description,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Source/Description',
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
                                     ),
-                                    validator: (val) =>
-                                        ValidationUtils.validateRequired(
-                                          val,
-                                          'Source/Description',
-                                        ),
-                                    onChanged: (val) =>
-                                        context.read<BulkIncomeBloc>().add(
-                                          UpdateIncomeRow(
-                                            rowId: row.id,
-                                            description: Wrapped(val),
-                                          ),
-                                        ),
-                                  ),
+                                validator: ValidationUtils.validateAmount,
+                                onChanged: (val) =>
+                                    context.read<BulkIncomeBloc>().add(
+                                      UpdateIncomeRow(
+                                        rowId: row.id,
+                                        amount: Wrapped(double.tryParse(val)),
+                                      ),
+                                    ),
+                              ),
+                              second: TextFormField(
+                                initialValue: row.description,
+                                decoration: const InputDecoration(
+                                  labelText: 'Source/Description',
                                 ),
-                              ],
+                                validator: (val) =>
+                                    ValidationUtils.validateRequired(
+                                      val,
+                                      'Source/Description',
+                                    ),
+                                onChanged: (val) =>
+                                    context.read<BulkIncomeBloc>().add(
+                                      UpdateIncomeRow(
+                                        rowId: row.id,
+                                        description: Wrapped(val),
+                                      ),
+                                    ),
+                              ),
                             ),
                             const SizedBox(height: 8),
                             BlocBuilder<AccountBloc, AccountState>(
@@ -139,6 +133,8 @@ class _BulkIncomeTabState extends State<BulkIncomeTab> {
                                 }
 
                                 return DropdownButtonFormField<String>(
+                                  isExpanded: true,
+                                  isDense: !context.hasLargeText,
                                   initialValue: row.accountId,
                                   decoration: const InputDecoration(
                                     labelText: 'Account (Optional)',
@@ -147,6 +143,7 @@ class _BulkIncomeTabState extends State<BulkIncomeTab> {
                                     ),
                                     helperText:
                                         'Affects account balance if selected',
+                                    helperMaxLines: 3,
                                   ),
                                   items: [
                                     const DropdownMenuItem<String>(
@@ -179,11 +176,14 @@ class _BulkIncomeTabState extends State<BulkIncomeTab> {
                                 }
 
                                 return DropdownButtonFormField<String>(
+                                  isExpanded: true,
+                                  isDense: !context.hasLargeText,
                                   initialValue: row.categoryId,
                                   decoration: const InputDecoration(
                                     labelText: 'Budget Category (Optional)',
                                     prefixIcon: Icon(Icons.category_outlined),
                                     helperText: 'Categorize this income',
+                                    helperMaxLines: 3,
                                   ),
                                   items: [
                                     const DropdownMenuItem<String>(
@@ -242,7 +242,7 @@ class _BulkIncomeTabState extends State<BulkIncomeTab> {
                                   style: TextStyle(
                                     color: Theme.of(context).colorScheme.error,
                                   ),
-                                ),
+                                ).asLiveRegion(),
                               ),
                           ],
                         ),
@@ -253,7 +253,10 @@ class _BulkIncomeTabState extends State<BulkIncomeTab> {
               ),
               Padding(
                 padding: const EdgeInsets.all(16.0),
-                child: Row(
+                child: OverflowBar(
+                  alignment: MainAxisAlignment.spaceBetween,
+                  overflowAlignment: OverflowBarAlignment.center,
+                  overflowSpacing: 8,
                   children: [
                     OutlinedButton.icon(
                       onPressed: () =>
@@ -261,7 +264,6 @@ class _BulkIncomeTabState extends State<BulkIncomeTab> {
                       icon: const Icon(Icons.add),
                       label: const Text('Add Row'),
                     ),
-                    const Spacer(),
                     FilledButton.icon(
                       onPressed: state.isSubmitting
                           ? null
@@ -276,7 +278,10 @@ class _BulkIncomeTabState extends State<BulkIncomeTab> {
                           ? const SizedBox(
                               width: 16,
                               height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                semanticsLabel: 'Saving',
+                              ),
                             )
                           : const Icon(Icons.save),
                       label: const Text('Save All Income'),

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../../core/theme/llc_theme.dart';
+import '../../../../core/breakpoints.dart';
 import '../../../../core/theme/refractive_glass.dart';
 import '../../../../core/theme/thermal_glow.dart';
 import '../../bloc/dashboard_bloc.dart';
@@ -89,8 +89,20 @@ class _AllocationCardState extends State<AllocationCard> {
     }
     final isCompleted = targetGoal?.isCompleted ?? false;
 
+    // Wider screens lay the cards out in a grid of fixed-height cells. On a
+    // phone there's room to show everything.
+    // The cells grow with the text size, and narrower lines need more of them.
+    final maxNameLines = context.isCompact
+        ? null
+        : (context.hasLargeText ? 3 : 1);
+    final maxReasonLines = context.isCompact
+        ? null
+        : (context.hasLargeText ? 6 : 2);
+
     return TweenAnimationBuilder<double>(
-      duration: Duration(milliseconds: 400 + (widget.index * 150)),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : Duration(milliseconds: 400 + (widget.index * 150)),
       curve: Curves.easeOutQuart,
       tween: Tween(begin: 0.0, end: 1.0),
       builder: (context, value, child) {
@@ -130,16 +142,19 @@ class _AllocationCardState extends State<AllocationCard> {
                                   widget.allocation.name,
                                   style: Theme.of(context).textTheme.titleLarge
                                       ?.copyWith(fontWeight: FontWeight.bold),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: maxNameLines,
+                                  overflow: maxNameLines == null
+                                      ? null
+                                      : TextOverflow.ellipsis,
                                 ),
                               ),
                               if (isCompleted) ...[
                                 const SizedBox(width: 8),
-                                const Icon(
+                                Icon(
                                   Icons.check_circle,
-                                  color: LLCColors.affirmMint,
+                                  color: Theme.of(context).colorScheme.tertiary,
                                   size: 16,
+                                  semanticLabel: 'Completed',
                                 ),
                               ],
                             ],
@@ -172,8 +187,10 @@ class _AllocationCardState extends State<AllocationCard> {
                       style: Theme.of(
                         context,
                       ).textTheme.bodyMedium?.copyWith(height: 1.5),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: maxReasonLines,
+                      overflow: maxReasonLines == null
+                          ? null
+                          : TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 16),
                     SizedBox(
@@ -182,7 +199,7 @@ class _AllocationCardState extends State<AllocationCard> {
                         borderRadius: 12,
                         onTap: () => _handleAccept(context),
                         child: Container(
-                          height: 48,
+                          constraints: const BoxConstraints(minHeight: 48),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
@@ -202,7 +219,6 @@ class _AllocationCardState extends State<AllocationCard> {
                               Flexible(
                                 child: Text(
                                   'Accept Suggestion',
-                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: color,
                                     fontWeight: FontWeight.bold,

@@ -75,9 +75,13 @@ class BudgetCategoryCard extends StatelessWidget {
                                       ? Icons.arrow_upward
                                       : Icons.warning_amber_rounded,
                                   size: 14,
+                                  semanticLabel:
+                                      category.type == BudgetCategoryType.income
+                                      ? 'Target reached'
+                                      : 'Limit reached',
                                   color:
                                       category.type == BudgetCategoryType.income
-                                      ? LLCColors.affirmMint
+                                      ? colorScheme.tertiary
                                       : colorScheme.error,
                                 ),
                               ),
@@ -107,9 +111,12 @@ class BudgetCategoryCard extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: percent,
                   minHeight: 6,
+                  semanticsLabel: category.type == BudgetCategoryType.income
+                      ? 'Target saved'
+                      : 'Budget spent',
                   backgroundColor: colorScheme.surfaceContainerHighest,
                   color: category.type == BudgetCategoryType.income
-                      ? (isOverLimit ? LLCColors.affirmMint : categoryColor)
+                      ? (isOverLimit ? colorScheme.tertiary : categoryColor)
                       : (isOverLimit ? colorScheme.error : categoryColor),
                 ),
               ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/api/api_client.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 import '../../bloc/auth_bloc.dart';
 import '../../bloc/auth_event.dart';
 import '../../models/profile.dart';
@@ -135,7 +136,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Profile Settings')),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+            )
           : Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 600),
@@ -160,6 +163,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               const Positioned.fill(
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
+                                  semanticsLabel: 'Uploading photo',
                                 ),
                               ),
                             Positioned(
@@ -169,12 +173,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 backgroundColor: Theme.of(
                                   context,
                                 ).colorScheme.primary,
-                                radius: 18,
+                                radius: 24,
                                 child: IconButton(
-                                  icon: const Icon(
+                                  tooltip: 'Change photo',
+                                  icon: Icon(
                                     Icons.edit,
                                     size: 18,
-                                    color: Colors.white,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onPrimary,
                                   ),
                                   onPressed: _isUploading
                                       ? null
@@ -214,7 +221,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
-                      ),
+                      ).asHeading(),
                       const SizedBox(height: 8),
                       Text(
                         'When you have no recent history, the AI will use this ratio to balance between savings and purchase goals.',
@@ -231,16 +238,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           Text('Savings Goals'),
                         ],
                       ),
-                      Slider(
-                        value: _profile?.defaultSavingsRatio ?? 0.5,
-                        onChanged: (val) => setState(() {
-                          _profile = _profile?.copyWith(
-                            defaultSavingsRatio: val,
-                          );
-                        }),
-                        onChangeEnd: _saveRatio,
-                        divisions: 10,
-                        label: '${_savingsPercent()}% Savings',
+                      MergeSemantics(
+                        child: Semantics(
+                          label: 'Share of excess funds for savings goals',
+                          child: Slider(
+                            value: _profile?.defaultSavingsRatio ?? 0.5,
+                            onChanged: (val) => setState(() {
+                              _profile = _profile?.copyWith(
+                                defaultSavingsRatio: val,
+                              );
+                            }),
+                            onChangeEnd: _saveRatio,
+                            divisions: 10,
+                            label: '${_savingsPercent()}% Savings',
+                            semanticFormatterCallback: (ratio) =>
+                                '${(ratio * 100).round()}%',
+                          ),
+                        ),
                       ),
                       Center(
                         child: Text(

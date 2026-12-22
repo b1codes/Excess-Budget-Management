@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/breakpoints.dart';
 import '../../../../core/theme/refractive_glass.dart';
+import '../../../../core/widgets/field_pair.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 import '../../../goals/models/goal.dart';
 import '../../../goals/models/sub_goal.dart';
 import '../../bloc/overtime_bloc.dart';
@@ -90,7 +92,9 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
         builder: (context, state) {
           if (state.isLoading) {
             return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
+              body: Center(
+                child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+              ),
             );
           }
 
@@ -134,7 +138,7 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
                             style: TextStyle(
                               color: theme.colorScheme.onErrorContainer,
                             ),
-                          ),
+                          ).asLiveRegion(),
                         ),
                       ],
                     ),
@@ -184,6 +188,10 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
             ],
           );
 
+          final onSave = state.settings == null
+              ? null
+              : () => context.read<OvertimeBloc>().add(SaveOvertimeSettings());
+
           return Scaffold(
             appBar: AppBar(
               title: const Text('Overtime Accelerator'),
@@ -194,16 +202,22 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
                     child: SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        semanticsLabel: 'Saving',
+                      ),
                     ),
+                  )
+                else if (context.isCompact && context.hasLargeText)
+                  // The label would leave no room for the title.
+                  IconButton(
+                    onPressed: onSave,
+                    icon: const Icon(Icons.save),
+                    tooltip: 'Save Settings',
                   )
                 else
                   TextButton.icon(
-                    onPressed: state.settings == null
-                        ? null
-                        : () => context.read<OvertimeBloc>().add(
-                            SaveOvertimeSettings(),
-                          ),
+                    onPressed: onSave,
                     icon: const Icon(Icons.save),
                     label: const Text('Save Settings'),
                   ),
@@ -244,40 +258,34 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
-            ),
+            ).asHeading(),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _baseWageController,
-                    decoration: const InputDecoration(
-                      labelText: 'Base Hourly Rate',
-                      prefixText: r'$',
-                      border: OutlineInputBorder(),
-                    ),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    onChanged: (_) => _onFieldChanged(),
-                  ),
+            FieldPair(
+              spacing: 12,
+              first: TextFormField(
+                controller: _baseWageController,
+                decoration: const InputDecoration(
+                  labelText: 'Base Hourly Rate',
+                  prefixText: r'$',
+                  border: OutlineInputBorder(),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: _multiplierController,
-                    decoration: const InputDecoration(
-                      labelText: 'Multiplier',
-                      suffixText: 'x',
-                      border: OutlineInputBorder(),
-                    ),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    onChanged: (_) => _onFieldChanged(),
-                  ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-              ],
+                onChanged: (_) => _onFieldChanged(),
+              ),
+              second: TextFormField(
+                controller: _multiplierController,
+                decoration: const InputDecoration(
+                  labelText: 'Multiplier',
+                  suffixText: 'x',
+                  border: OutlineInputBorder(),
+                ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                onChanged: (_) => _onFieldChanged(),
+              ),
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -298,10 +306,11 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
-            ),
+            ).asHeading(),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               isExpanded: true,
+              isDense: !context.hasLargeText,
               initialValue: state.selectedGoalId,
               decoration: const InputDecoration(
                 labelText: 'Select Financial Goal',
@@ -323,6 +332,7 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
               const SizedBox(height: 16),
               DropdownButtonFormField<String?>(
                 isExpanded: true,
+                isDense: !context.hasLargeText,
                 initialValue: state.selectedSubgoalId,
                 decoration: const InputDecoration(
                   labelText: 'Select Subgoal (Optional)',
@@ -359,6 +369,7 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
                 border: OutlineInputBorder(),
                 helperText:
                     'How much do you save towards this goal without overtime?',
+                helperMaxLines: 3,
               ),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
@@ -371,7 +382,7 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
-            ),
+            ).asHeading(),
             // Wrap rather than Row: the two labels don't fit side by side on
             // narrow cards or with large text.
             Wrap(
@@ -392,15 +403,22 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
                 ),
               ],
             ),
-            Slider(
-              value: state.overtimeHoursPerWeek,
-              min: 0,
-              max: 40,
-              divisions: 80,
-              label: '${state.overtimeHoursPerWeek.toStringAsFixed(1)} hrs',
-              onChanged: (val) {
-                context.read<OvertimeBloc>().add(UpdateOvertimeHours(val));
-              },
+            MergeSemantics(
+              child: Semantics(
+                label: 'Proposed overtime hours per week',
+                child: Slider(
+                  value: state.overtimeHoursPerWeek,
+                  min: 0,
+                  max: 40,
+                  divisions: 80,
+                  label: '${state.overtimeHoursPerWeek.toStringAsFixed(1)} hrs',
+                  semanticFormatterCallback: (hours) =>
+                      '${hours.toStringAsFixed(1)} hours',
+                  onChanged: (val) {
+                    context.read<OvertimeBloc>().add(UpdateOvertimeHours(val));
+                  },
+                ),
+              ),
             ),
           ],
         ),
@@ -515,7 +533,7 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
-                    ),
+                    ).asHeading(),
                     const SizedBox(height: 16),
                     _buildStatRow(
                       context,
@@ -565,8 +583,7 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.bold,
                                   ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                                ).asHeading(),
                                 Text(
                                   targetString,
                                   style: theme.textTheme.bodySmall?.copyWith(

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/breakpoints.dart';
 import '../../../../core/theme/refractive_glass.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 import '../../bloc/dashboard_bloc.dart';
 import '../../bloc/dashboard_event.dart';
 import '../../bloc/dashboard_state.dart';
@@ -208,7 +209,11 @@ class _OverviewTabState extends State<OverviewTab> {
                       _buildAnalysisInput(context, goals),
                       const SizedBox(height: 32),
                       if (state is DashboardLoading)
-                        const Center(child: CircularProgressIndicator())
+                        const Center(
+                          child: CircularProgressIndicator(
+                            semanticsLabel: 'Loading',
+                          ),
+                        )
                       else if (state is DashboardDataLoaded) ...[
                         _buildMetrics(context, state),
                         const SizedBox(height: 32),
@@ -220,9 +225,11 @@ class _OverviewTabState extends State<OverviewTab> {
                             padding: const EdgeInsets.symmetric(vertical: 40),
                             child: Text(
                               'Error: ${state.message}',
-                              style: const TextStyle(color: Colors.red),
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
                               textAlign: TextAlign.center,
-                            ),
+                            ).asLiveRegion(),
                           ),
                         )
                       else
@@ -252,14 +259,12 @@ class _OverviewTabState extends State<OverviewTab> {
                   fontWeight: FontWeight.bold,
                   color: Theme.of(context).colorScheme.onSurface,
                 ),
-              ),
+              ).asHeading(),
               const SizedBox(height: 8),
               Text(
                 'Analyze your funds and optimize your savings.',
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurface.withValues(alpha: 0.6),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -305,28 +310,32 @@ class _OverviewTabState extends State<OverviewTab> {
               style: Theme.of(
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-            ),
+            ).asHeading(),
             const SizedBox(height: 20),
             Row(
               children: [
                 Expanded(
-                  child: TextField(
-                    controller: _amountController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                    decoration: InputDecoration(
-                      prefixIcon: Icon(
-                        Icons.attach_money,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      hintText: '0.00',
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 16,
+                  child: MergeSemantics(
+                    child: Semantics(
+                      label: 'Amount to allocate',
+                      child: TextField(
+                        controller: _amountController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                        decoration: InputDecoration(
+                          prefixIcon: Icon(
+                            Icons.attach_money,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          hintText: '0.00',
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 16,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -343,7 +352,10 @@ class _OverviewTabState extends State<OverviewTab> {
                     ),
                     elevation: 0,
                   ),
-                  child: const Icon(Icons.analytics_outlined),
+                  child: const Icon(
+                    Icons.analytics_outlined,
+                    semanticLabel: 'Analyze',
+                  ),
                 ),
               ],
             ),
@@ -378,14 +390,12 @@ class _OverviewTabState extends State<OverviewTab> {
                 style: Theme.of(
                   context,
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-              ),
+              ).asHeading(),
             ),
             Text(
               '${suggestions.length} items',
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: Theme.of(
-                  context,
-                ).colorScheme.onSurface.withValues(alpha: 0.5),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -396,9 +406,7 @@ class _OverviewTabState extends State<OverviewTab> {
             state.result.reasoning,
             key: const Key('suggestion-reasoning'),
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(
-                context,
-              ).colorScheme.onSurface.withValues(alpha: 0.7),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         ],
@@ -425,9 +433,9 @@ class _OverviewTabState extends State<OverviewTab> {
             return GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                 maxCrossAxisExtent: 450,
-                childAspectRatio: 1.4,
+                childAspectRatio: 1.4 / context.textScale,
                 crossAxisSpacing: 16,
                 mainAxisSpacing: 16,
               ),
@@ -462,9 +470,7 @@ class _OverviewTabState extends State<OverviewTab> {
             'Ready to Grow?',
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.bold,
-              color: Theme.of(
-                context,
-              ).colorScheme.onSurface.withValues(alpha: 0.4),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 12),
@@ -472,9 +478,7 @@ class _OverviewTabState extends State<OverviewTab> {
             'Enter an amount above to see smart\nallocation suggestions for your goals.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(
-                context,
-              ).colorScheme.onSurface.withValues(alpha: 0.4),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
               height: 1.5,
             ),
           ),
@@ -519,7 +523,7 @@ class _OverviewTabState extends State<OverviewTab> {
             crossAxisCount: crossAxisCount,
             mainAxisSpacing: 16,
             crossAxisSpacing: 16,
-            mainAxisExtent: 170,
+            mainAxisExtent: 170 * context.textScale,
           ),
           children: [
             MetricCard(
@@ -541,6 +545,7 @@ class _OverviewTabState extends State<OverviewTab> {
                     borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
                       value: budgetProgress,
+                      semanticsLabel: 'Budget spent',
                       minHeight: 6,
                       backgroundColor: Theme.of(
                         context,
@@ -565,6 +570,7 @@ class _OverviewTabState extends State<OverviewTab> {
                     borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
                       value: goalProgress,
+                      semanticsLabel: 'Progress across all goals',
                       minHeight: 6,
                       backgroundColor: Theme.of(
                         context,

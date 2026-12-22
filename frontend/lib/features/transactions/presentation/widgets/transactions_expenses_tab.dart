@@ -4,6 +4,7 @@ import '../../bloc/transaction_expenses_bloc.dart';
 import '../../bloc/transaction_expenses_event.dart';
 import '../../bloc/transaction_expenses_state.dart';
 import 'transaction_card.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 
 class TransactionsExpensesTab extends StatelessWidget {
   const TransactionsExpensesTab({super.key});
@@ -16,13 +17,17 @@ class TransactionsExpensesTab extends StatelessWidget {
           context.read<TransactionExpensesBloc>().add(
             FetchTransactionExpenses(),
           );
-          return const Center(child: CircularProgressIndicator());
+          return const Center(
+            child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+          );
         }
         if (state is TransactionExpensesLoading) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(
+            child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+          );
         }
         if (state is TransactionExpensesError) {
-          return Center(child: Text('Error: ${state.message}'));
+          return Center(child: Text('Error: ${state.message}').asLiveRegion());
         }
         if (state is TransactionExpensesLoaded) {
           final expenses = state.expenses;
