@@ -19,7 +19,7 @@ List<WidgetbookUseCase> collectUseCases() {
 }
 
 /// Shows only the use case at [path], without Widgetbook's own UI, in a test
-/// window of [size].
+/// window of [size]. With [settle] false, only its first frame.
 Future<void> pumpUseCase(
   WidgetTester tester,
   String path, {
@@ -27,6 +27,7 @@ Future<void> pumpUseCase(
   Brightness brightness = Brightness.light,
   Size size = const Size(390, 844),
   double textScale = 1,
+  bool settle = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -51,7 +52,7 @@ Future<void> pumpUseCase(
       ),
     ),
   );
-  await settleUseCase(tester);
+  if (settle) await settleUseCase(tester);
 }
 
 /// Lets fake requests resolve and animations finish. Fixed pumps rather than
