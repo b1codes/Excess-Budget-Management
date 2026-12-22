@@ -43,6 +43,11 @@ class AuthInterceptor extends QueuedInterceptor {
     return publicPaths.any(path.endsWith);
   }
 
+  static bool _isTemporary(DioException e) {
+    final status = e.response?.statusCode;
+    return status == null || status == 429 || status >= 500;
+  }
+
   @override
   Future<void> onRequest(
     RequestOptions options,
@@ -68,7 +73,11 @@ class AuthInterceptor extends QueuedInterceptor {
     }
     try {
       await (_inflightRefresh ??= _refresh());
-    } catch (_) {
+    } catch (e) {
+      // Only a refused refresh token ends the session. If the server was
+      // unreachable, failing or rate limiting (429), it's still good: keep it
+      // and report that error, so the user can try again.
+      if (e is DioException && _isTemporary(e)) return handler.next(e);
       await tokenStore.clear();
       await onUnauthenticated();
       return handler.next(err);

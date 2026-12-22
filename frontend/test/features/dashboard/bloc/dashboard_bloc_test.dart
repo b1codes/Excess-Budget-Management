@@ -130,6 +130,29 @@ void main() {
     );
 
     blocTest<DashboardBloc, DashboardState>(
+      'shows only the message when rate limited',
+      setUp: () {
+        when(
+          () => suggestions.getSuggestions(
+            excessFunds: any(named: 'excessFunds'),
+          ),
+        ).thenThrow(
+          const ApiRateLimitedException('Please try again in 5 minutes.'),
+        );
+      },
+      build: build,
+      act: (bloc) => bloc.add(GenerateSuggestionsRequested(10)),
+      expect: () => [
+        isA<DashboardLoading>(),
+        isA<DashboardError>().having(
+          (s) => s.message,
+          'message',
+          'Please try again in 5 minutes.',
+        ),
+      ],
+    );
+
+    blocTest<DashboardBloc, DashboardState>(
       'emits DashboardError when the suggestion service fails',
       setUp: () {
         when(

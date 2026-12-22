@@ -60,6 +60,7 @@ void main() {
       404: isA<ApiNotFoundException>(),
       409: isA<ApiConflictException>(),
       422: isA<ApiValidationException>(),
+      429: isA<ApiRateLimitedException>(),
       500: isA<ApiServerException>(),
       502: isA<ApiUpstreamException>(),
       503: isA<ApiServerException>(),
@@ -138,6 +139,20 @@ void main() {
       );
     });
 
+    test('a 429 without our envelope is still readable', () async {
+      api.enqueue(429, '<html>Too Many Requests</html>');
+      await expectLater(
+        api.client.get<dynamic>('/x'),
+        throwsA(
+          isA<ApiRateLimitedException>().having(
+            (e) => e.message,
+            'message',
+            'Too many requests. Please wait a moment and try again.',
+          ),
+        ),
+      );
+    });
+
     test('a transport failure maps to ApiNetworkException', () async {
       api.adapter.enqueueNetworkError();
       await expectLater(
@@ -158,6 +173,11 @@ void main() {
       );
       expect(api.unauthenticatedCalls, 1);
     });
+  });
+
+  test('ApiException.describe is the message alone', () {
+    expect(ApiException.describe(const ApiNotFoundException('gone')), 'gone');
+    expect(ApiException.describe('other'), 'other');
   });
 
   test('ApiException.toString includes the code and message', () {

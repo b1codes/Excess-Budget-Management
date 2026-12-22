@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:frontend/core/api/api_exceptions.dart';
 import 'dashboard_event.dart';
 import 'dashboard_state.dart';
 import '../repositories/suggestion_repository.dart';
@@ -78,7 +79,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
       );
     } catch (e) {
       if (generation != _generation) return;
-      emit(DashboardError(e.toString()));
+      emit(DashboardError(ApiException.describe(e)));
     }
   }
 
@@ -99,7 +100,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
       final goals = await goalRepository.getGoals();
       emit(DashboardSuggestionsLoaded(result, goals));
     } catch (e) {
-      emit(DashboardError(e.toString()));
+      emit(DashboardError(ApiException.describe(e)));
     }
   }
 
@@ -146,7 +147,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
       // the rest.
       if (state is DashboardDataLoaded) add(DashboardRefreshRequested());
     } catch (e) {
-      emit(DashboardError(e.toString()));
+      emit(DashboardError(ApiException.describe(e)));
     }
   }
 

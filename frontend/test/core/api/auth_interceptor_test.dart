@@ -22,7 +22,8 @@ class _MockTokenStore extends Mock implements AuthTokenStore {}
 /// the order they are enqueued. Throws [AssertionError] when the queue is
 /// exhausted and another fetch is attempted.
 class _QueueAdapter implements HttpClientAdapter {
-  final _queue = <ResponseBody>[];
+  /// null stands for a connection failure.
+  final _queue = <ResponseBody?>[];
 
   /// Every request fetched, in order.
   final requests = <RequestOptions>[];
@@ -39,6 +40,8 @@ class _QueueAdapter implements HttpClientAdapter {
     );
   }
 
+  void enqueueNetworkError() => _queue.add(null);
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -47,7 +50,11 @@ class _QueueAdapter implements HttpClientAdapter {
   ) async {
     requests.add(options);
     assert(_queue.isNotEmpty, 'No more queued responses');
-    return _queue.removeAt(0);
+    return _queue.removeAt(0) ??
+        (throw DioException.connectionError(
+          requestOptions: options,
+          reason: 'offline',
+        ));
   }
 
   @override
@@ -114,6 +121,57 @@ void main() {
       expect(onUnauthCalls, 1);
     },
   );
+
+  // Regression: any failure to refresh signed the user out, including being
+  // offline for a moment, a 500, or the API's rate limit.
+  group('a refresh that fails for a passing reason keeps the session', () {
+    for (final status in [429, 500, 503]) {
+      test('$status', () async {
+        adapter.enqueue(401, {'detail': 'expired'});
+        adapter.enqueue(status, {'detail': 'not now'});
+
+        await expectLater(
+          dio.get('/accounts'),
+          throwsA(
+            isA<DioException>().having(
+              (e) => e.response?.statusCode,
+              'status of the refresh, not the original 401',
+              status,
+            ),
+          ),
+        );
+
+        verifyNever(() => store.clear());
+        expect(onUnauthCalls, 0);
+      });
+    }
+
+    test('no response at all', () async {
+      adapter.enqueue(401, {'detail': 'expired'});
+      adapter.enqueueNetworkError();
+
+      await expectLater(
+        dio.get('/accounts'),
+        throwsA(
+          isA<DioException>().having((e) => e.response, 'response', isNull),
+        ),
+      );
+
+      verifyNever(() => store.clear());
+      expect(onUnauthCalls, 0);
+    });
+
+    test('and the next request refreshes again', () async {
+      adapter.enqueue(401, {'detail': 'expired'});
+      adapter.enqueue(429, {'detail': 'not now'});
+      await expectLater(dio.get('/accounts'), throwsA(isA<DioException>()));
+
+      adapter.enqueue(401, {'detail': 'expired'});
+      adapter.enqueue(200, {'access': 'new-access', 'refresh': 'r2'});
+      adapter.enqueue(200, <dynamic>[]);
+      expect((await dio.get('/accounts')).statusCode, 200);
+    });
+  });
 
   // Regression: every path containing /auth/ was treated as public, so
   // /auth/me went out without a token and the startup session check always
