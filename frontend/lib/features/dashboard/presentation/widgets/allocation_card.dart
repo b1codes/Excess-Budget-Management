@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../../core/theme/llc_theme.dart';
 import '../../../../core/theme/refractive_glass.dart';
 import '../../../../core/theme/thermal_glow.dart';
 import '../../bloc/dashboard_bloc.dart';
@@ -90,7 +89,9 @@ class _AllocationCardState extends State<AllocationCard> {
     final isCompleted = targetGoal?.isCompleted ?? false;
 
     return TweenAnimationBuilder<double>(
-      duration: Duration(milliseconds: 400 + (widget.index * 150)),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : Duration(milliseconds: 400 + (widget.index * 150)),
       curve: Curves.easeOutQuart,
       tween: Tween(begin: 0.0, end: 1.0),
       builder: (context, value, child) {
@@ -136,10 +137,11 @@ class _AllocationCardState extends State<AllocationCard> {
                               ),
                               if (isCompleted) ...[
                                 const SizedBox(width: 8),
-                                const Icon(
+                                Icon(
                                   Icons.check_circle,
-                                  color: LLCColors.affirmMint,
+                                  color: Theme.of(context).colorScheme.tertiary,
                                   size: 16,
+                                  semanticLabel: 'Completed',
                                 ),
                               ],
                             ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/breakpoints.dart';
 import '../../../../core/theme/refractive_glass.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 import '../../bloc/budget_bloc.dart';
 import '../widgets/budget_category_card.dart';
 import '../widgets/budget_category_form_sheet.dart';
@@ -59,9 +60,13 @@ class _BudgetCategoriesScreenState extends State<BudgetCategoriesScreen> {
       body: BlocBuilder<BudgetBloc, BudgetState>(
         builder: (context, state) {
           if (state is BudgetLoading) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(
+              child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+            );
           } else if (state is BudgetError) {
-            return Center(child: Text('Error: ${state.message}'));
+            return Center(
+              child: Text('Error: ${state.message}').asLiveRegion(),
+            );
           } else if (state is BudgetLoaded) {
             // Totals cover spending only: income categories track money
             // coming in against a target, so they aren't budget.
@@ -97,7 +102,7 @@ class _BudgetCategoriesScreenState extends State<BudgetCategoriesScreen> {
                                       context,
                                     ).colorScheme.onSurfaceVariant,
                                   ),
-                            ),
+                            ).asHeading(),
                             const SizedBox(height: 8),
                             FittedBox(
                               fit: BoxFit.scaleDown,
@@ -141,11 +146,12 @@ class _BudgetCategoriesScreenState extends State<BudgetCategoriesScreen> {
                               child: LinearProgressIndicator(
                                 value: overallPercent,
                                 minHeight: 8,
+                                semanticsLabel: 'Budget spent',
                                 backgroundColor: Theme.of(
                                   context,
                                 ).colorScheme.surfaceContainerHighest,
                                 color: overallPercent > 0.9
-                                    ? Colors.redAccent
+                                    ? Theme.of(context).colorScheme.error
                                     : Theme.of(context).colorScheme.primary,
                               ),
                             ),

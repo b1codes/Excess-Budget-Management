@@ -88,6 +88,7 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold> {
                             icon: const Icon(Icons.menu_open),
                             onPressed: () =>
                                 setState(() => _isExtended = false),
+                            tooltip: 'Collapse menu',
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -114,6 +115,7 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold> {
                     child: IconButton(
                       icon: const Icon(Icons.menu),
                       onPressed: () => setState(() => _isExtended = true),
+                      tooltip: 'Expand menu',
                     ),
                   ),
             destinations: widget.destinations

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../../core/theme/llc_theme.dart';
 import '../../../../core/theme/refractive_glass.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 import '../../models/goal.dart';
 import '../../models/sub_goal.dart';
 import '../../repositories/goal_repository.dart';
@@ -296,7 +297,7 @@ class _GoalDetailViewState extends State<GoalDetailView> {
                     fontWeight: FontWeight.bold,
                   ),
                   overflow: TextOverflow.ellipsis,
-                ),
+                ).asHeading(),
               ),
               Row(
                 children: [
@@ -304,18 +305,23 @@ class _GoalDetailViewState extends State<GoalDetailView> {
                     const SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        semanticsLabel: 'Refreshing',
+                      ),
                     )
                   else
                     IconButton(
                       icon: const Icon(Icons.refresh),
                       onPressed: _refreshGoal,
+                      tooltip: 'Refresh',
                     ),
                   IconButton(
                     icon: Icon(
                       Icons.delete_outline,
                       color: Theme.of(context).colorScheme.error,
                     ),
+                    tooltip: 'Delete Goal',
                     onPressed: () {
                       showDialog(
                         context: context,
@@ -375,11 +381,12 @@ class _GoalDetailViewState extends State<GoalDetailView> {
                           'Line Items (Subgoals)',
                           style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(fontWeight: FontWeight.bold),
-                        ),
+                        ).asHeading(),
                       ),
                       if (_currentGoal.accountIds.isEmpty)
                         IconButton(
                           onPressed: _showAddSubGoal,
+                          tooltip: 'Add Subgoal',
                           icon: const Icon(Icons.add_circle_outline),
                           color: Theme.of(context).colorScheme.primary,
                         ),
@@ -398,15 +405,18 @@ class _GoalDetailViewState extends State<GoalDetailView> {
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Padding(
-                                padding: EdgeInsets.only(top: 8, bottom: 8),
-                                child: Text(
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: 8,
+                                  bottom: 8,
+                                ),
+                                child: const Text(
                                   'Linked Accounts:',
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 16,
                                   ),
-                                ),
+                                ).asHeading(),
                               ),
                               ...linkedAccounts.map(
                                 (a) => Padding(
@@ -471,7 +481,7 @@ class _GoalDetailViewState extends State<GoalDetailView> {
     final isCompleted = _currentGoal.isCompleted;
     final colorScheme = Theme.of(context).colorScheme;
     final progressColor = isCompleted
-        ? LLCColors.affirmMint
+        ? colorScheme.tertiary
         : colorScheme.primary;
 
     return RefractiveGlass(
@@ -498,25 +508,25 @@ class _GoalDetailViewState extends State<GoalDetailView> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: LLCColors.affirmMint.withValues(alpha: 0.15),
+                          color: colorScheme.tertiary.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: LLCColors.affirmMint.withValues(alpha: 0.3),
+                            color: colorScheme.tertiary.withValues(alpha: 0.3),
                           ),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
                               Icons.check_circle,
-                              color: LLCColors.affirmMint,
+                              color: colorScheme.tertiary,
                               size: 16,
                             ),
-                            SizedBox(width: 4),
+                            const SizedBox(width: 4),
                             Text(
                               'Completed',
                               style: TextStyle(
-                                color: LLCColors.affirmMint,
+                                color: colorScheme.tertiary,
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -594,6 +604,7 @@ class _GoalDetailViewState extends State<GoalDetailView> {
                 backgroundColor: colorScheme.surfaceContainerHighest,
                 color: progressColor,
                 minHeight: 8,
+                semanticsLabel: 'Overall progress',
               ),
             ),
             const SizedBox(height: 8),
@@ -692,10 +703,11 @@ class _GoalDetailViewState extends State<GoalDetailView> {
                         ),
                         if (isCompleted) ...[
                           const SizedBox(width: 8),
-                          const Icon(
+                          Icon(
                             Icons.check_circle,
-                            color: LLCColors.affirmMint,
+                            color: colorScheme.tertiary,
                             size: 16,
+                            semanticLabel: 'Completed',
                           ),
                         ],
                       ],
@@ -728,7 +740,7 @@ class _GoalDetailViewState extends State<GoalDetailView> {
                   Text(
                     '\$${subGoal.currentAmount.toStringAsFixed(2)} of \$${subGoal.targetAmount.toStringAsFixed(2)}',
                     style: TextStyle(
-                      color: isCompleted ? LLCColors.affirmMint : null,
+                      color: isCompleted ? colorScheme.tertiary : null,
                       fontWeight: isCompleted ? FontWeight.bold : null,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
@@ -742,8 +754,9 @@ class _GoalDetailViewState extends State<GoalDetailView> {
                 child: LinearProgressIndicator(
                   value: subProgress.clamp(0.0, 1.0),
                   backgroundColor: colorScheme.surfaceContainerHighest,
-                  color: isCompleted ? LLCColors.affirmMint : null,
+                  color: isCompleted ? colorScheme.tertiary : null,
                   minHeight: 8,
+                  semanticsLabel: '${subGoal.name} progress',
                 ),
               ),
             ],

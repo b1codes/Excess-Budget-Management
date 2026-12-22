@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../bloc/budget_bloc.dart';
 import '../../models/budget_category.dart';
+import '../../../../core/theme/thermal_glow.dart';
 import '../../../../core/utils/validation_utils.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 
 class BudgetCategoryFormSheet extends StatefulWidget {
   final BudgetCategory?
@@ -34,44 +36,45 @@ class _BudgetCategoryFormSheetState extends State<BudgetCategoryFormSheet> {
     (name: 'Shopping', icon: Icons.shopping_bag, color: Colors.cyan),
   ];
 
-  final List<IconData> _iconOptions = [
-    Icons.shopping_bag,
-    Icons.restaurant,
-    Icons.directions_car,
-    Icons.home,
-    Icons.bolt,
-    Icons.movie,
-    Icons.medical_services,
-    Icons.flight,
-    Icons.school,
-    Icons.redeem,
-    Icons.category,
-    Icons.account_balance,
-    Icons.fitness_center,
-    Icons.brush,
-    Icons.pets,
-  ];
+  // Names are what screen readers call each option.
+  static final Map<IconData, String> _iconOptions = {
+    Icons.shopping_bag: 'Shopping bag',
+    Icons.restaurant: 'Restaurant',
+    Icons.directions_car: 'Car',
+    Icons.home: 'Home',
+    Icons.bolt: 'Electricity',
+    Icons.movie: 'Film',
+    Icons.medical_services: 'Medical',
+    Icons.flight: 'Flight',
+    Icons.school: 'Education',
+    Icons.redeem: 'Gift',
+    Icons.category: 'Shapes',
+    Icons.account_balance: 'Bank',
+    Icons.fitness_center: 'Fitness',
+    Icons.brush: 'Art',
+    Icons.pets: 'Pets',
+  };
 
-  final List<Color> _colorOptions = [
-    Colors.red,
-    Colors.pink,
-    Colors.purple,
-    Colors.deepPurple,
-    Colors.indigo,
-    Colors.blue,
-    Colors.lightBlue,
-    Colors.cyan,
-    Colors.teal,
-    Colors.green,
-    Colors.lightGreen,
-    Colors.lime,
-    Colors.yellow,
-    Colors.amber,
-    Colors.orange,
-    Colors.deepOrange,
-    Colors.brown,
-    Colors.grey,
-    Colors.blueGrey,
+  static const List<({Color color, String name})> _colorOptions = [
+    (color: Colors.red, name: 'Red'),
+    (color: Colors.pink, name: 'Pink'),
+    (color: Colors.purple, name: 'Purple'),
+    (color: Colors.deepPurple, name: 'Deep purple'),
+    (color: Colors.indigo, name: 'Indigo'),
+    (color: Colors.blue, name: 'Blue'),
+    (color: Colors.lightBlue, name: 'Light blue'),
+    (color: Colors.cyan, name: 'Cyan'),
+    (color: Colors.teal, name: 'Teal'),
+    (color: Colors.green, name: 'Green'),
+    (color: Colors.lightGreen, name: 'Light green'),
+    (color: Colors.lime, name: 'Lime'),
+    (color: Colors.yellow, name: 'Yellow'),
+    (color: Colors.amber, name: 'Amber'),
+    (color: Colors.orange, name: 'Orange'),
+    (color: Colors.deepOrange, name: 'Deep orange'),
+    (color: Colors.brown, name: 'Brown'),
+    (color: Colors.grey, name: 'Grey'),
+    (color: Colors.blueGrey, name: 'Blue grey'),
   ];
 
   @override
@@ -187,7 +190,7 @@ class _BudgetCategoryFormSheetState extends State<BudgetCategoryFormSheet> {
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
-                ),
+                ).asHeading(),
                 const SizedBox(height: 24),
 
                 // Presets List (Only show when adding)
@@ -232,23 +235,27 @@ class _BudgetCategoryFormSheetState extends State<BudgetCategoryFormSheet> {
                 // Icon & Color Preview
                 Row(
                   children: [
-                    GestureDetector(
-                      onTap: () => _showIconPicker(),
-                      child: Container(
-                        width: 64,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          color: _selectedColor.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: _selectedColor.withValues(alpha: 0.3),
-                            width: 2,
+                    Semantics(
+                      label: 'Change icon',
+                      value: _iconOptions[_selectedIcon],
+                      child: ThermalGlow(
+                        onTap: () => _showIconPicker(),
+                        child: Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            color: _selectedColor.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: _selectedColor.withValues(alpha: 0.3),
+                              width: 2,
+                            ),
                           ),
-                        ),
-                        child: Icon(
-                          _selectedIcon,
-                          color: _selectedColor,
-                          size: 32,
+                          child: Icon(
+                            _selectedIcon,
+                            color: _selectedColor,
+                            size: 32,
+                          ),
                         ),
                       ),
                     ),
@@ -280,37 +287,45 @@ class _BudgetCategoryFormSheetState extends State<BudgetCategoryFormSheet> {
 
                 // Color Picker (Horizontal)
                 SizedBox(
-                  height: 40,
+                  height: 48,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: _colorOptions.length,
                     separatorBuilder: (context, index) =>
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 4),
                     itemBuilder: (context, index) {
-                      final color = _colorOptions[index];
+                      final (:color, :name) = _colorOptions[index];
                       final isSelected = _selectedColor == color;
-                      return GestureDetector(
-                        onTap: () => setState(() => _selectedColor = color),
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: color,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: isSelected
-                                  ? Theme.of(context).colorScheme.onSurface
-                                  : Colors.transparent,
-                              width: 3,
+                      return Semantics(
+                        label: name,
+                        selected: isSelected,
+                        child: ThermalGlow(
+                          borderRadius: 24,
+                          onTap: () => setState(() => _selectedColor = color),
+                          // The gap around the circle is part of the 48x48
+                          // tap target.
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            margin: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: isSelected
+                                    ? Theme.of(context).colorScheme.onSurface
+                                    : Colors.transparent,
+                                width: 3,
+                              ),
                             ),
+                            child: isSelected
+                                ? const Icon(
+                                    Icons.check,
+                                    color: Colors.white,
+                                    size: 20,
+                                  )
+                                : null,
                           ),
-                          child: isSelected
-                              ? const Icon(
-                                  Icons.check,
-                                  color: Colors.white,
-                                  size: 20,
-                                )
-                              : null,
                         ),
                       );
                     },
@@ -436,7 +451,7 @@ class _BudgetCategoryFormSheetState extends State<BudgetCategoryFormSheet> {
                 style: Theme.of(
                   context,
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-              ),
+              ).asHeading(),
               const SizedBox(height: 24),
               GridView.builder(
                 shrinkWrap: true,
@@ -447,21 +462,26 @@ class _BudgetCategoryFormSheetState extends State<BudgetCategoryFormSheet> {
                 ),
                 itemCount: _iconOptions.length,
                 itemBuilder: (context, index) {
-                  final icon = _iconOptions[index];
-                  return InkWell(
-                    onTap: () {
-                      setState(() => _selectedIcon = icon);
-                      Navigator.pop(context);
-                    },
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(12),
+                  final MapEntry(key: icon, value: name) = _iconOptions.entries
+                      .elementAt(index);
+                  return Semantics(
+                    label: name,
+                    selected: icon == _selectedIcon,
+                    child: ThermalGlow(
+                      borderRadius: 12,
+                      onTap: () {
+                        setState(() => _selectedIcon = icon);
+                        Navigator.pop(context);
+                      },
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(icon, color: _selectedColor),
                       ),
-                      child: Icon(icon, color: _selectedColor),
                     ),
                   );
                 },

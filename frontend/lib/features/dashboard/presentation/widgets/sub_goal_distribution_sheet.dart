@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../goals/models/goal.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 
 class SubGoalDistributionSheet extends StatefulWidget {
   final Goal goal;
@@ -96,7 +97,7 @@ class _SubGoalDistributionSheetState extends State<SubGoalDistributionSheet> {
                   fontWeight: FontWeight.bold,
                 ),
                 textAlign: TextAlign.center,
-              ),
+              ).asHeading(),
               const SizedBox(height: 8),
               Text(
                 'How should we split \$${widget.amount.toStringAsFixed(2)} for ${widget.goal.name}?',
@@ -119,25 +120,33 @@ class _SubGoalDistributionSheetState extends State<SubGoalDistributionSheet> {
                       ),
                       trailing: SizedBox(
                         width: 100,
-                        child: TextField(
-                          controller: _controllers[sg.id],
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
+                        child: MergeSemantics(
+                          child: Semantics(
+                            label: 'Amount for ${sg.name}',
+                            child: TextField(
+                              controller: _controllers[sg.id],
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: const InputDecoration(
+                                prefixText: '\$',
+                              ),
+                              onChanged: (val) {
+                                setState(() {
+                                  _distribution[sg.id] =
+                                      double.tryParse(val) ?? 0.0;
+                                  _remaining =
+                                      widget.amount -
+                                      (_distribution.values.isNotEmpty
+                                          ? _distribution.values.reduce(
+                                              (a, b) => a + b,
+                                            )
+                                          : 0.0);
+                                });
+                              },
+                            ),
                           ),
-                          decoration: const InputDecoration(prefixText: '\$'),
-                          onChanged: (val) {
-                            setState(() {
-                              _distribution[sg.id] =
-                                  double.tryParse(val) ?? 0.0;
-                              _remaining =
-                                  widget.amount -
-                                  (_distribution.values.isNotEmpty
-                                      ? _distribution.values.reduce(
-                                          (a, b) => a + b,
-                                        )
-                                      : 0.0);
-                            });
-                          },
                         ),
                       ),
                     );
@@ -153,7 +162,9 @@ class _SubGoalDistributionSheetState extends State<SubGoalDistributionSheet> {
                       'Remaining: \$${_remaining.toStringAsFixed(2)}',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: _remaining < 0 ? Colors.red : Colors.green,
+                        color: _remaining < 0
+                            ? Theme.of(context).colorScheme.error
+                            : Theme.of(context).colorScheme.tertiary,
                       ),
                     ),
                   ),

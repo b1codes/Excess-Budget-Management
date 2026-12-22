@@ -8,6 +8,7 @@ import '../../../budget/bloc/budget_bloc.dart';
 import '../../../budget/models/budget_category.dart';
 import '../../../../core/utils/optional.dart';
 import '../../../../core/utils/validation_utils.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 
 class BulkIncomeTab extends StatefulWidget {
   const BulkIncomeTab({super.key});
@@ -33,7 +34,7 @@ class _BulkIncomeTabState extends State<BulkIncomeTab> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(state.submissionError!),
-              backgroundColor: Colors.red,
+              backgroundColor: Theme.of(context).colorScheme.error,
             ),
           );
         }
@@ -67,12 +68,12 @@ class _BulkIncomeTabState extends State<BulkIncomeTab> {
                                   style: Theme.of(
                                     context,
                                   ).textTheme.titleMedium,
-                                ),
+                                ).asHeading(),
                                 const Spacer(),
                                 IconButton(
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.delete_outline,
-                                    color: Colors.red,
+                                    color: Theme.of(context).colorScheme.error,
                                   ),
                                   tooltip: 'Remove row',
                                   onPressed: () => context
@@ -242,7 +243,7 @@ class _BulkIncomeTabState extends State<BulkIncomeTab> {
                                   style: TextStyle(
                                     color: Theme.of(context).colorScheme.error,
                                   ),
-                                ),
+                                ).asLiveRegion(),
                               ),
                           ],
                         ),
@@ -276,7 +277,10 @@ class _BulkIncomeTabState extends State<BulkIncomeTab> {
                           ? const SizedBox(
                               width: 16,
                               height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                semanticsLabel: 'Saving',
+                              ),
                             )
                           : const Icon(Icons.save),
                       label: const Text('Save All Income'),

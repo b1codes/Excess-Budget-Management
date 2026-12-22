@@ -4,6 +4,7 @@ import '../../bloc/transaction_income_bloc.dart';
 import '../../bloc/transaction_income_event.dart';
 import '../../bloc/transaction_income_state.dart';
 import 'transaction_card.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 
 class TransactionsIncomeTab extends StatelessWidget {
   const TransactionsIncomeTab({super.key});
@@ -14,13 +15,17 @@ class TransactionsIncomeTab extends StatelessWidget {
       builder: (context, state) {
         if (state is TransactionIncomeInitial) {
           context.read<TransactionIncomeBloc>().add(FetchTransactionIncome());
-          return const Center(child: CircularProgressIndicator());
+          return const Center(
+            child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+          );
         }
         if (state is TransactionIncomeLoading) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(
+            child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+          );
         }
         if (state is TransactionIncomeError) {
-          return Center(child: Text('Error: ${state.message}'));
+          return Center(child: Text('Error: ${state.message}').asLiveRegion());
         }
         if (state is TransactionIncomeLoaded) {
           final income = state.income;

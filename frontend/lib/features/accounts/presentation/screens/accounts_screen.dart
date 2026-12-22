@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/breakpoints.dart';
 import '../../../../core/widgets/master_detail_layout.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 import '../../bloc/account_bloc.dart';
 import '../../models/account.dart';
 import '../widgets/account_card.dart';
@@ -84,9 +85,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
           master: BlocBuilder<AccountBloc, AccountState>(
             builder: (context, state) {
               if (state is AccountLoading) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(
+                  child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+                );
               } else if (state is AccountError) {
-                return Center(child: Text('Error: ${state.message}'));
+                return Center(
+                  child: Text('Error: ${state.message}').asLiveRegion(),
+                );
               } else if (state is AccountLoaded) {
                 if (state.accounts.isEmpty) {
                   return const Center(
@@ -129,6 +134,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
         // needs its own hero tag or route transitions find duplicates.
         heroTag: 'accounts_fab',
         onPressed: () => _showAccountDialog(),
+        tooltip: 'Add Account',
         child: const Icon(Icons.add),
       ),
     );

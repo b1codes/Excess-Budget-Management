@@ -166,6 +166,7 @@ class _GoalListScreenState extends State<GoalListScreen> with ReloadWhenShown {
         // needs its own hero tag or route transitions find duplicates.
         heroTag: 'goals_fab',
         onPressed: _showAddGoal,
+        tooltip: 'Add Goal',
         child: const Icon(Icons.add),
       ),
     );
@@ -173,7 +174,9 @@ class _GoalListScreenState extends State<GoalListScreen> with ReloadWhenShown {
 
   Widget _buildMasterPane() {
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(
+        child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+      );
     }
 
     return ListView.builder(

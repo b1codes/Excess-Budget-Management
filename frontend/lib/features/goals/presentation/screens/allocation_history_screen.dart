@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../bloc/allocation_history_bloc.dart';
 import '../../bloc/allocation_history_event.dart';
 import '../../bloc/allocation_history_state.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 
 class AllocationHistoryScreen extends StatelessWidget {
   const AllocationHistoryScreen({super.key});
@@ -20,7 +21,9 @@ class AllocationHistoryScreen extends StatelessWidget {
       body: BlocBuilder<AllocationHistoryBloc, AllocationHistoryState>(
         builder: (context, state) {
           if (state is AllocationHistoryLoading) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(
+              child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+            );
           }
           if (state is AllocationHistoryError) {
             return Center(
@@ -29,17 +32,19 @@ class AllocationHistoryScreen extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.error_outline,
                       size: 48,
-                      color: Colors.red,
+                      color: Theme.of(context).colorScheme.error,
                     ),
                     const SizedBox(height: 16),
                     Text(
                       'Error: ${state.message}',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.red),
-                    ),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ).asLiveRegion(),
                     const SizedBox(height: 16),
                     ElevatedButton(
                       onPressed: () {
@@ -72,9 +77,7 @@ class AllocationHistoryScreen extends StatelessWidget {
                     Text(
                       'No allocations yet',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withValues(alpha: 0.4),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -101,7 +104,7 @@ class AllocationHistoryScreen extends StatelessWidget {
                         fontWeight: FontWeight.bold,
                         color: Theme.of(context).colorScheme.primary,
                       ),
-                    ),
+                    ).asHeading(),
                   );
                 } else if (listItem is AllocationItem) {
                   final item = listItem.allocation;
@@ -140,7 +143,7 @@ class AllocationHistoryScreen extends StatelessWidget {
                           style: TextStyle(
                             color: Theme.of(
                               context,
-                            ).colorScheme.onSurface.withValues(alpha: 0.6),
+                            ).colorScheme.onSurfaceVariant,
                           ),
                         ),
                         trailing: Text(

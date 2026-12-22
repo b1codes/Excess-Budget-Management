@@ -8,6 +8,7 @@ import '../../../accounts/bloc/account_bloc.dart';
 import '../../../accounts/models/account.dart';
 import '../../../../core/utils/optional.dart';
 import '../../../../core/utils/validation_utils.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 
 class BulkExpenseTab extends StatefulWidget {
   const BulkExpenseTab({super.key});
@@ -33,7 +34,7 @@ class _BulkExpenseTabState extends State<BulkExpenseTab> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(state.submissionError!),
-              backgroundColor: Colors.red,
+              backgroundColor: Theme.of(context).colorScheme.error,
             ),
           );
         }
@@ -67,12 +68,12 @@ class _BulkExpenseTabState extends State<BulkExpenseTab> {
                                   style: Theme.of(
                                     context,
                                   ).textTheme.titleMedium,
-                                ),
+                                ).asHeading(),
                                 const Spacer(),
                                 IconButton(
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.delete_outline,
-                                    color: Colors.red,
+                                    color: Theme.of(context).colorScheme.error,
                                   ),
                                   tooltip: 'Remove row',
                                   onPressed: () => context
@@ -250,7 +251,7 @@ class _BulkExpenseTabState extends State<BulkExpenseTab> {
                                   style: TextStyle(
                                     color: Theme.of(context).colorScheme.error,
                                   ),
-                                ),
+                                ).asLiveRegion(),
                               ),
                           ],
                         ),
@@ -284,7 +285,10 @@ class _BulkExpenseTabState extends State<BulkExpenseTab> {
                           ? const SizedBox(
                               width: 16,
                               height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                semanticsLabel: 'Saving',
+                              ),
                             )
                           : const Icon(Icons.save),
                       label: const Text('Save All Expenses'),

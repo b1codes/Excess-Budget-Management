@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/breakpoints.dart';
 import '../../../../core/theme/refractive_glass.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 import '../../../goals/models/goal.dart';
 import '../../../goals/models/sub_goal.dart';
 import '../../bloc/overtime_bloc.dart';
@@ -90,7 +91,9 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
         builder: (context, state) {
           if (state.isLoading) {
             return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
+              body: Center(
+                child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+              ),
             );
           }
 
@@ -134,7 +137,7 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
                             style: TextStyle(
                               color: theme.colorScheme.onErrorContainer,
                             ),
-                          ),
+                          ).asLiveRegion(),
                         ),
                       ],
                     ),
@@ -194,7 +197,10 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
                     child: SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        semanticsLabel: 'Saving',
+                      ),
                     ),
                   )
                 else
@@ -244,7 +250,7 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
-            ),
+            ).asHeading(),
             const SizedBox(height: 16),
             Row(
               children: [
@@ -298,7 +304,7 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
-            ),
+            ).asHeading(),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               isExpanded: true,
@@ -371,7 +377,7 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
-            ),
+            ).asHeading(),
             // Wrap rather than Row: the two labels don't fit side by side on
             // narrow cards or with large text.
             Wrap(
@@ -392,15 +398,22 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
                 ),
               ],
             ),
-            Slider(
-              value: state.overtimeHoursPerWeek,
-              min: 0,
-              max: 40,
-              divisions: 80,
-              label: '${state.overtimeHoursPerWeek.toStringAsFixed(1)} hrs',
-              onChanged: (val) {
-                context.read<OvertimeBloc>().add(UpdateOvertimeHours(val));
-              },
+            MergeSemantics(
+              child: Semantics(
+                label: 'Proposed overtime hours per week',
+                child: Slider(
+                  value: state.overtimeHoursPerWeek,
+                  min: 0,
+                  max: 40,
+                  divisions: 80,
+                  label: '${state.overtimeHoursPerWeek.toStringAsFixed(1)} hrs',
+                  semanticFormatterCallback: (hours) =>
+                      '${hours.toStringAsFixed(1)} hours',
+                  onChanged: (val) {
+                    context.read<OvertimeBloc>().add(UpdateOvertimeHours(val));
+                  },
+                ),
+              ),
             ),
           ],
         ),
@@ -515,7 +528,7 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
-                    ),
+                    ).asHeading(),
                     const SizedBox(height: 16),
                     _buildStatRow(
                       context,
@@ -566,7 +579,7 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
                                     fontWeight: FontWeight.bold,
                                   ),
                                   overflow: TextOverflow.ellipsis,
-                                ),
+                                ).asHeading(),
                                 Text(
                                   targetString,
                                   style: theme.textTheme.bodySmall?.copyWith(
