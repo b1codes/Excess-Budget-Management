@@ -119,8 +119,21 @@ class _BudgetAppState extends State<BudgetApp> {
             theme: LLCTheme.light(),
             darkTheme: LLCTheme.dark(),
             routerConfig: _router,
-            builder: (context, child) =>
-                MeshBackdrop(child: child ?? const SizedBox.shrink()),
+            // The router starts once the session check is done. Until then it
+            // would take the user for signed out: flash the login screen, and
+            // forget which page the URL asked for.
+            builder: (context, child) => MeshBackdrop(
+              child: BlocSelector<AuthBloc, AuthState, bool>(
+                selector: (state) => state is AuthInitial,
+                builder: (context, checkingSession) => checkingSession
+                    ? const Center(
+                        child: CircularProgressIndicator(
+                          semanticsLabel: 'Loading',
+                        ),
+                      )
+                    : child ?? const SizedBox.shrink(),
+              ),
+            ),
           ),
         ),
       ),

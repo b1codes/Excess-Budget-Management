@@ -48,6 +48,17 @@ void main() {
       act: (b) => b.add(AuthCheckRequested()),
       expect: () => [AuthUnauthenticated()],
     );
+
+    // The app shows a spinner until the check is over, so it has to end.
+    blocTest<AuthBloc, AuthState>(
+      'emits AuthUnauthenticated, and reports it, on an unexpected error',
+      setUp: () =>
+          when(() => auth.currentUser()).thenThrow(StateError('bad storage')),
+      build: build,
+      act: (b) => b.add(AuthCheckRequested()),
+      expect: () => [AuthUnauthenticated()],
+      errors: () => [isA<StateError>()],
+    );
   });
 
   group('AuthLoginRequested', () {

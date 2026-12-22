@@ -2,6 +2,8 @@
 // backend. They cover the startup auth check, the auth redirects and session
 // expiry end to end through the real router.
 
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -18,6 +20,7 @@ import 'package:frontend/features/auth/bloc/auth_state.dart';
 import 'package:frontend/features/auth/presentation/screens/login_screen.dart';
 import 'package:frontend/features/auth/presentation/screens/signup_screen.dart';
 import 'package:frontend/features/dashboard/presentation/screens/overview_tab.dart';
+import 'package:frontend/features/goals/presentation/screens/goal_list_screen.dart';
 import 'package:frontend/main.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -67,6 +70,7 @@ void main() {
   Future<({BudgetApp app, AuthBloc authBloc})> pumpApp(
     WidgetTester tester, {
     Size size = const Size(1200, 900),
+    bool settle = true,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -77,7 +81,7 @@ void main() {
     final deps = bootstrap(dio: dio, tokenStore: tokens);
     final app = BudgetApp(apiClient: deps.apiClient, authBloc: deps.authBloc);
     await tester.pumpWidget(app);
-    await tester.pumpAndSettle();
+    if (settle) await tester.pumpAndSettle();
     addTearDown(() async {
       // Unmount so polling timers are cancelled before the test ends.
       await tester.pumpWidget(const SizedBox.shrink());
@@ -105,6 +109,38 @@ void main() {
     expect(authBloc.state, isA<AuthAuthenticated>());
     expect(find.byType(OverviewTab), findsOneWidget);
     expect(find.byType(LoginScreen), findsNothing);
+  });
+
+  // Regression: until /auth/me answered, the router took the user for signed
+  // out. Every launch flashed the login screen, and a deep link or a browser
+  // refresh ended up on the overview.
+  testWidgets('waits for the session check before showing a page', (
+    tester,
+  ) async {
+    signedIn = true;
+    tester.platformDispatcher.defaultRouteNameTestValue = '/goals';
+    addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+    final token = Completer<String?>();
+    when(() => tokens.readAccess()).thenAnswer((_) => token.future);
+    final (app: _, :authBloc) = await pumpApp(tester, settle: false);
+    // If this test fails early, closing the bloc would wait for the token.
+    addTearDown(() {
+      if (!token.isCompleted) token.complete('access');
+    });
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(authBloc.state, isA<AuthInitial>());
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LoginScreen), findsNothing);
+
+    token.complete('access');
+    // One frame at a time, to see any page that only shows for a moment.
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(LoginScreen), findsNothing);
+    }
+    await tester.pumpAndSettle();
+    expect(find.byType(GoalListScreen), findsOneWidget);
   });
 
   // Regression: the router didn't listen to AuthBloc, so signing out left

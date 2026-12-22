@@ -12,9 +12,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       try {
         final user = await authService.currentUser();
         emit(user != null ? AuthAuthenticated(user) : AuthUnauthenticated());
-      } on ApiException {
-        // e.g. offline at launch: show the login screen rather than leaving
-        // the app stuck in AuthInitial.
+      } catch (error, stackTrace) {
+        // e.g. offline at launch. Whatever went wrong, show the login screen:
+        // in AuthInitial the app only shows a spinner.
+        if (error is! ApiException) addError(error, stackTrace);
         emit(AuthUnauthenticated());
       }
     });
