@@ -37,6 +37,15 @@ asyncio_mode = "auto"
 line-length = 100
 target-version = "py312"
 
+[tool.ruff.lint]
+# S: flake8-bandit, the security rules.
+extend-select = ["S"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests assert, and are full of made-up passwords.
+"**/tests/**" = ["S"]
+"conftest.py" = ["S"]
+
 [tool.coverage.run]
 source = ["apps", "config"]
 branch = true

@@ -1,0 +1,8 @@
+# ZAP rules that differ from "warn". id <TAB> action <TAB> reason or URL pattern.
+100000	FAIL	A 5xx: some input reached code that didn't expect it
+100000	OUTOFSCOPE	.*/suggestions/generate$
+100001	IGNORE	4xx is the right answer to most of what the scan sends
+40026	IGNORE	DOM XSS needs a browser and a page to load in it; this API serves JSON
+40014	IGNORE	Text is returned as it was stored, as JSON with nosniff and a CSP; the app never renders HTML
+90004	IGNORE	Cross-Origin-Resource-Policy guards cookie-authenticated content; every private response here needs a bearer token
+10106	IGNORE	The scan's own target is plain HTTP; production redirects to HTTPS
