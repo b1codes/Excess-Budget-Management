@@ -2,15 +2,16 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
-from pydantic import Field, condecimal
+from pydantic import condecimal
 from ninja import Schema
+from apps.common.fields import Name
 
 GoalType = Literal["short_term", "long_term"]
 GoalCategory = Literal["savings", "purchase"]
 
 
 class GoalIn(Schema):
-    name: str = Field(min_length=1, max_length=200)
+    name: Name
     target_amount: condecimal(max_digits=12, decimal_places=2) = Decimal("0.00")
     target_date: date | None = None
     type: GoalType
@@ -18,7 +19,7 @@ class GoalIn(Schema):
 
 
 class GoalPatch(Schema):
-    name: str | None = None
+    name: Name | None = None
     target_amount: condecimal(max_digits=12, decimal_places=2) | None = None
     target_date: date | None = None
     type: GoalType | None = None
@@ -30,15 +31,17 @@ class SubgoalOut(Schema):
     goal_id: uuid.UUID
     name: str
     target_amount: condecimal(max_digits=12, decimal_places=2)
-    current_amount: condecimal(max_digits=12, decimal_places=2)
+    # A running total, so not bound by the input limit.
+    current_amount: Decimal
     created_at: datetime
 
 
 class GoalOut(Schema):
     id: uuid.UUID
     name: str
-    target_amount: condecimal(max_digits=12, decimal_places=2)
-    current_amount: condecimal(max_digits=12, decimal_places=2)
+    # Sums of the goal's children, so not bound by the input limit.
+    target_amount: Decimal
+    current_amount: Decimal
     target_date: date | None = None
     type: GoalType
     category: GoalCategory
@@ -50,13 +53,13 @@ class GoalOut(Schema):
 
 
 class SubgoalIn(Schema):
-    name: str = Field(min_length=1, max_length=200)
+    name: Name
     target_amount: condecimal(max_digits=12, decimal_places=2)
     current_amount: condecimal(max_digits=12, decimal_places=2) = Decimal("0.00")
 
 
 class SubgoalPatch(Schema):
-    name: str | None = None
+    name: Name | None = None
     target_amount: condecimal(max_digits=12, decimal_places=2) | None = None
     current_amount: condecimal(max_digits=12, decimal_places=2) | None = None
 
