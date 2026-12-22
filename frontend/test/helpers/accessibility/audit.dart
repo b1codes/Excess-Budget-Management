@@ -6,9 +6,58 @@
 
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+/// Tap targets smaller than 48x48.
+///
+/// androidTapTargetGuideline skips everything that touches the edge of a
+/// scroll view, in case part of it is scrolled away. That leaves out every
+/// item of a horizontal list, since those touch its top and bottom. This only
+/// skips a dimension that may really be cut short: one where the target
+/// touches one end of the scroll view and not the other.
+List<String> findSmallTapTargets(WidgetTester tester) {
+  const minimum = 48 - precisionErrorTolerance;
+  final found = <String>[];
+  void visit(SemanticsNode node) {
+    node.visitChildren((child) {
+      visit(child);
+      return true;
+    });
+    if (androidTapTargetGuideline case final MinimumTapTargetGuideline guideline
+        when node.isMergedIntoParent || guideline.shouldSkipNode(node)) {
+      return;
+    }
+    final pixelRatio = tester.view.devicePixelRatio;
+    var rect = node.rect;
+    var widthIsCut = false;
+    var heightIsCut = false;
+    void compareWith(Rect edge) {
+      widthIsCut |= (rect.left <= edge.left) != (rect.right >= edge.right);
+      heightIsCut |= (rect.top <= edge.top) != (rect.bottom >= edge.bottom);
+    }
+
+    for (SemanticsNode? n = node; n != null; n = n.parent) {
+      if (n.transform case final transform?) {
+        rect = MatrixUtils.transformRect(transform, rect);
+      }
+      if (n.flagsCollection.hasImplicitScrolling) compareWith(n.rect);
+    }
+    compareWith(Offset.zero & tester.view.physicalSize);
+    final size = rect.size / pixelRatio;
+    if ((!widthIsCut && size.width < minimum) ||
+        (!heightIsCut && size.height < minimum)) {
+      found.add('"${_singleLine(node.getSemanticsData().label)}" is $size');
+    }
+  }
+
+  for (final view in tester.binding.renderViews) {
+    visit(view.owner!.semanticsOwner!.rootSemanticsNode!);
+  }
+  return found;
+}
 
 /// Controls that can be tapped but can't take keyboard focus, so a keyboard or
 /// switch user can't reach them.
@@ -81,6 +130,9 @@ List<String> findCutOffText(WidgetTester tester) => [
 
 String? _cutOffReason(RenderParagraph paragraph) {
   const tolerance = 1.0;
+  // Deliberately collapsed, like the labels of a navigation rail that only
+  // shows icons.
+  if (paragraph.size.isEmpty) return null;
   if (paragraph.didExceedMaxLines) return 'is shortened';
   if (paragraph.textSize.height > paragraph.size.height + tolerance ||
       paragraph.textSize.width > paragraph.size.width + tolerance) {

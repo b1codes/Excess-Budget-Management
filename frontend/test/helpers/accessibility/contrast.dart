@@ -155,7 +155,10 @@ class _VisibleText {
     for (final (:text, :style, :boxes) in _styledRuns(render)) {
       final rects = [
         for (final box in boxes)
-          if (box.intersect(visible) case final inView when !inView.isEmpty)
+          // A sliver of text at the edge of a scroll view can't be read, so
+          // it can't be hard to read either.
+          if (box.intersect(visible) case final inView
+              when inView.width > 0 && inView.height >= box.height / 2)
             MatrixUtils.transformRect(toScreen, inView).intersect(window),
       ]..removeWhere((rect) => rect.width < 1 || rect.height < 1);
       if (rects.isEmpty || _isCovered(tester, render, rects.first)) {
