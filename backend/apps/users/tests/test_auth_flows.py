@@ -161,7 +161,7 @@ def test_reset_request_for_unknown_email_sends_nothing(anon_api):
 
 
 def test_reset_token_expires_after_an_hour(anon_api, user):
-    token = make_reset_token(user.id)
+    token = make_reset_token(user)
     an_hour_later = time.time() + 3601
     with patch("django.core.signing.time.time", return_value=an_hour_later):
         r = anon_api.post(
@@ -171,7 +171,7 @@ def test_reset_token_expires_after_an_hour(anon_api, user):
 
 
 def test_reset_token_for_deleted_user(anon_api, user):
-    token = make_reset_token(user.id)
+    token = make_reset_token(user)
     user.delete()
     r = anon_api.post(
         "/auth/password-reset/confirm", {"token": token, "new_password": "brand-new-pass"}
@@ -191,7 +191,7 @@ def test_reset_token_signed_for_another_purpose_is_rejected(anon_api, user):
 def test_reset_confirm_validates_new_password(anon_api, user):
     r = anon_api.post(
         "/auth/password-reset/confirm",
-        {"token": make_reset_token(user.id), "new_password": "short"},
+        {"token": make_reset_token(user), "new_password": "short"},
     )
     assert r.status_code == 422
 
