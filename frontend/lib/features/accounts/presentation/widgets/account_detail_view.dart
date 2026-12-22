@@ -482,7 +482,6 @@ class AccountDetailView extends StatelessWidget {
                     child: Text(
                       title,
                       style: const TextStyle(fontWeight: FontWeight.bold),
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   const SizedBox(width: 8),

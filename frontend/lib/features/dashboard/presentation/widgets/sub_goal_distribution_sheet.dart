@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import '../../../../core/breakpoints.dart';
 import '../../../goals/models/goal.dart';
 import '../../../../core/widgets/semantics_extensions.dart';
 
@@ -119,7 +122,8 @@ class _SubGoalDistributionSheetState extends State<SubGoalDistributionSheet> {
                         'Needs \$${(sg.targetAmount - sg.currentAmount).toStringAsFixed(2)}',
                       ),
                       trailing: SizedBox(
-                        width: 100,
+                        // Room for the amount without squeezing out the name.
+                        width: math.min(100 * context.textScale, 150),
                         child: MergeSemantics(
                           child: Semantics(
                             label: 'Amount for ${sg.name}',

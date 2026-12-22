@@ -296,7 +296,6 @@ class _GoalDetailViewState extends State<GoalDetailView> {
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
-                  overflow: TextOverflow.ellipsis,
                 ).asHeading(),
               ),
               Row(
@@ -431,8 +430,8 @@ class _GoalDetailViewState extends State<GoalDetailView> {
                                         ).colorScheme.onSurfaceVariant,
                                       ),
                                       const SizedBox(width: 8),
-                                      Text(a.name),
-                                      const Spacer(),
+                                      Expanded(child: Text(a.name)),
+                                      const SizedBox(width: 8),
                                       Text(
                                         '\$${a.balance.toStringAsFixed(2)}',
                                         style: const TextStyle(
@@ -491,8 +490,11 @@ class _GoalDetailViewState extends State<GoalDetailView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 Text(
                   'Overall Progress',
@@ -587,11 +589,13 @@ class _GoalDetailViewState extends State<GoalDetailView> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  'Target: \$${_currentGoal.targetAmount.toStringAsFixed(2)}',
-                  style: TextStyle(
-                    color: colorScheme.onSurfaceVariant,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                Flexible(
+                  child: Text(
+                    'Target: \$${_currentGoal.targetAmount.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      color: colorScheme.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ],
@@ -654,12 +658,14 @@ class _GoalDetailViewState extends State<GoalDetailView> {
                       size: 16,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      'Synced with Account Balances',
-                      style: TextStyle(
-                        color: colorScheme.primary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
+                    Flexible(
+                      child: Text(
+                        'Synced with Account Balances',
+                        style: TextStyle(
+                          color: colorScheme.primary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ],
@@ -698,7 +704,6 @@ class _GoalDetailViewState extends State<GoalDetailView> {
                             subGoal.name,
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.bold),
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         if (isCompleted) ...[
@@ -737,12 +742,14 @@ class _GoalDetailViewState extends State<GoalDetailView> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    '\$${subGoal.currentAmount.toStringAsFixed(2)} of \$${subGoal.targetAmount.toStringAsFixed(2)}',
-                    style: TextStyle(
-                      color: isCompleted ? colorScheme.tertiary : null,
-                      fontWeight: isCompleted ? FontWeight.bold : null,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                  Flexible(
+                    child: Text(
+                      '\$${subGoal.currentAmount.toStringAsFixed(2)} of \$${subGoal.targetAmount.toStringAsFixed(2)}',
+                      style: TextStyle(
+                        color: isCompleted ? colorScheme.tertiary : null,
+                        fontWeight: isCompleted ? FontWeight.bold : null,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                   Text('${(subProgress * 100).toStringAsFixed(0)}%'),

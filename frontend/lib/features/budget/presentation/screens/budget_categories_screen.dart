@@ -225,7 +225,7 @@ class _BudgetCategoriesScreenState extends State<BudgetCategoriesScreen> {
                                   crossAxisCount: context.isMedium ? 2 : 3,
                                   mainAxisSpacing: 12,
                                   crossAxisSpacing: 12,
-                                  mainAxisExtent: 140,
+                                  mainAxisExtent: 140 * context.textScale,
                                 ),
                             delegate: SliverChildBuilderDelegate((
                               context,

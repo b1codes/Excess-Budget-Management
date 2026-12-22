@@ -74,12 +74,12 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold> {
             labelType: _isExtended
                 ? NavigationRailLabelType.none
                 : NavigationRailLabelType.none,
-            minExtendedWidth: 200,
+            minExtendedWidth: 200 * context.textScale,
             selectedIndex: widget.currentIndex,
             onDestinationSelected: widget.onDestinationSelected,
             leading: _isExtended
                 ? SizedBox(
-                    width: 200,
+                    width: 200 * context.textScale,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
                       child: Row(
@@ -124,6 +124,8 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold> {
                     icon: dest.icon,
                     selectedIcon: dest.selectedIcon,
                     label: Text(dest.label),
+                    // Material's 44px high items plus this make a 48px target.
+                    padding: const EdgeInsets.symmetric(vertical: 2),
                   ),
                 )
                 .toList(),

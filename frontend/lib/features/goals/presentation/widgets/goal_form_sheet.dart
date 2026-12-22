@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../models/goal.dart';
 import '../../../accounts/bloc/account_bloc.dart';
+import '../../../../core/breakpoints.dart';
 import '../../../../core/utils/validation_utils.dart';
 import '../../../../core/widgets/semantics_extensions.dart';
 
@@ -103,6 +104,8 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  isDense: !context.hasLargeText,
                   initialValue: _type,
                   decoration: const InputDecoration(labelText: 'Goal Horizon'),
                   items: const [

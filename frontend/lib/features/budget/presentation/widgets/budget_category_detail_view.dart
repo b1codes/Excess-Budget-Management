@@ -307,19 +307,22 @@ class BudgetCategoryDetailView extends StatelessWidget {
                   '${(percent * 100).toStringAsFixed(0)}%',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                Text(
-                  category.type == BudgetCategoryType.income
-                      ? (remaining <= 0
-                            ? 'Goal Reached!'
-                            : '${format.format(remaining)} remaining')
-                      : (remaining < 0
-                            ? '${format.format(remaining.abs())} over budget'
-                            : '${format.format(remaining)} remaining'),
-                  style: TextStyle(
-                    color: isOver
-                        ? Theme.of(context).colorScheme.error
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontWeight: isOver ? FontWeight.bold : FontWeight.normal,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    category.type == BudgetCategoryType.income
+                        ? (remaining <= 0
+                              ? 'Goal Reached!'
+                              : '${format.format(remaining)} remaining')
+                        : (remaining < 0
+                              ? '${format.format(remaining.abs())} over budget'
+                              : '${format.format(remaining)} remaining'),
+                    style: TextStyle(
+                      color: isOver
+                          ? Theme.of(context).colorScheme.error
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontWeight: isOver ? FontWeight.bold : FontWeight.normal,
+                    ),
                   ),
                 ),
               ],

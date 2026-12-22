@@ -433,9 +433,9 @@ class _OverviewTabState extends State<OverviewTab> {
             return GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                 maxCrossAxisExtent: 450,
-                childAspectRatio: 1.4,
+                childAspectRatio: 1.4 / context.textScale,
                 crossAxisSpacing: 16,
                 mainAxisSpacing: 16,
               ),
@@ -523,7 +523,7 @@ class _OverviewTabState extends State<OverviewTab> {
             crossAxisCount: crossAxisCount,
             mainAxisSpacing: 16,
             crossAxisSpacing: 16,
-            mainAxisExtent: 170,
+            mainAxisExtent: 170 * context.textScale,
           ),
           children: [
             MetricCard(
