@@ -244,7 +244,7 @@ jobs:
           if-no-files-found: ignore
 
   infra:
-    name: Infra · terraform fmt + validate
+    name: Infra · terraform fmt, validate, tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -265,3 +265,7 @@ jobs:
 
       - name: terraform validate
         run: terraform validate
+
+      # infra/tests/ mocks the AWS provider, so there are no credentials here.
+      - name: terraform test
+        run: terraform test

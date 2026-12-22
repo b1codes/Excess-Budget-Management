@@ -145,10 +145,11 @@ e2e:  ## E2E journeys in Chrome against the full stack (needs Docker, Chrome, uv
 TERRAFORM    ?= terraform
 
 .PHONY: tf-check
-tf-check:  ## Terraform: fmt check + validate (no backend, no AWS creds needed).
+tf-check:  ## Terraform: fmt, validate, and tests with AWS mocked (no creds needed).
 	cd infra && $(TERRAFORM) fmt -check -diff -recursive
 	cd infra && $(TERRAFORM) init -backend=false -input=false >/dev/null
 	cd infra && $(TERRAFORM) validate
+	cd infra && $(TERRAFORM) test
 
 # --- CI parity ------------------------------------------------------------
 
