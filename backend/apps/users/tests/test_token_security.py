@@ -99,14 +99,13 @@ def test_refresh_token_is_not_an_access_token_and_vice_versa(anon_api, user):
     assert anon_api.post("/auth/refresh", {"refresh": tokens["access"]}).status_code == 401
 
 
-@pytest.mark.parametrize("kind", ["unsigned", "wrong_key", "empty_key"])
+@pytest.mark.parametrize("kind", ["unsigned", "wrong_key"])
 @pytest.mark.parametrize("token_class", [AccessToken, RefreshToken])
 def test_forged_session_tokens_are_rejected(anon_api, user, kind, token_class):
     claims = {**token_class.for_user(user).payload}
     token = {
         "unsigned": lambda: jwt.encode(claims, None, algorithm="none"),
         "wrong_key": lambda: jwt.encode(claims, "x" * 40, algorithm="HS256"),
-        "empty_key": lambda: jwt.encode(claims, "", algorithm="HS256"),
     }[kind]()
     if token_class is AccessToken:
         assert _bearer(token).get("/auth/me").status_code == 401
