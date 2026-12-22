@@ -10,6 +10,7 @@ from ninja_jwt.tokens import RefreshToken
 from ninja_jwt.exceptions import TokenError
 from .models import User, Profile
 from apps.common.exceptions import AppError, AuthError, ConflictError, UpstreamError
+from apps.common.throttling import enforce, record, refuse_if_blocked
 from .tokens import (
     SESSION_CLAIM,
     make_reset_token,
@@ -74,8 +75,13 @@ def to_user_out(user: User) -> dict:
 
 
 def authenticate_user(email: str, password: str) -> User:
+    # Per account as well as per IP (see the endpoint), against guessing spread
+    # over many addresses. Only failures count, so normal use never gets near it,
+    # and unknown emails count the same as known ones.
+    refuse_if_blocked("login_account", email.lower())
     user = django_authenticate(username=email, password=password)
     if user is None:
+        record("login_account", email.lower())
         raise AuthError("Invalid email or password.")
     return user
 
@@ -92,6 +98,8 @@ def refresh_tokens(refresh_token_str: str) -> dict:
 
 
 def request_password_reset(email: str) -> None:
+    # Before the lookup, so a 429 doesn't reveal whether the account exists.
+    enforce("password_reset_account", email.lower())
     user = find_user_by_email(email)
     if user is None or not user.is_active:
         return  # silent success — don't leak account existence

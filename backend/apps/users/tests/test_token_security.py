@@ -2,6 +2,7 @@
 to every session when the password changes or the account is deactivated."""
 
 from datetime import timedelta
+from unittest.mock import patch
 
 import jwt
 import pytest
@@ -193,6 +194,13 @@ def test_signup_refuses_an_existing_address_in_another_case(anon_api, user):
     # Regression: "ALICE@example.com" made a second account, and a password
     # reset for the address then picked one of the two arbitrarily.
     r = anon_api.post("/auth/signup", {"email": "ALICE@example.com", "password": "longenough"})
+    assert r.status_code == 409
+
+
+def test_simultaneous_signups_for_one_address_conflict(anon_api, user):
+    # Both passed the lookup before either was saved: the constraint decides.
+    with patch("apps.users.services.find_user_by_email", return_value=None):
+        r = anon_api.post("/auth/signup", {"email": user.email, "password": "longenough"})
     assert r.status_code == 409
 
 

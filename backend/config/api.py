@@ -1,4 +1,5 @@
 from ninja import NinjaAPI, Schema
+from ninja.errors import Throttled
 
 api = NinjaAPI(
     title="Excess Budget API",
@@ -6,16 +7,24 @@ api = NinjaAPI(
     description="Django backend replacing Supabase for Excess Budget Management.",
 )
 
-from apps.common.exceptions import AppError  # noqa: E402
+from apps.common.exceptions import AppError, RateLimitedError  # noqa: E402
 
 
 @api.exception_handler(AppError)
 def handle_app_error(request, exc: AppError):
-    return api.create_response(
+    response = api.create_response(
         request,
         {"error": {"code": exc.code, "message": exc.message, "details": exc.details}},
         status=exc.status_code,
     )
+    if isinstance(exc, RateLimitedError):
+        response["Retry-After"] = str(exc.retry_after)
+    return response
+
+
+@api.exception_handler(Throttled)
+def handle_throttled(request, exc: Throttled):
+    return handle_app_error(request, RateLimitedError(exc.wait))
 
 
 from apps.users.api import router as users_router  # noqa: E402
