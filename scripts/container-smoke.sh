@@ -14,8 +14,10 @@
 set -euo pipefail
 
 read -r -a flutter <<<"${FLUTTER:-flutter}"
-API_PORT="${SMOKE_API_PORT:-58210}"
-WEB_PORT="${SMOKE_WEB_PORT:-58211}"
+# Below 32768: Linux and macOS lend higher ports to outgoing connections, so
+# binding one fails at random on a busy machine.
+API_PORT="${SMOKE_API_PORT:-28210}"
+WEB_PORT="${SMOKE_WEB_PORT:-28211}"
 NAME=excess-infra-smoke
 IMAGE="$NAME-api"
 PROJECT=excess-budget-smoke

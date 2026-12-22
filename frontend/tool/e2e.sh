@@ -24,10 +24,12 @@ set -euo pipefail
 
 read -r -a flutter <<<"${FLUTTER:-flutter}"
 
-API_PORT="${E2E_API_PORT:-58000}"
-WEB_PORT="${E2E_WEB_PORT:-58001}"
-DB_PORT="${E2E_DB_PORT:-58432}"
-FIRESTORE_PORT="${E2E_FIRESTORE_PORT:-58080}"
+# Below 32768: Linux and macOS lend higher ports to outgoing connections, so
+# binding one fails at random on a busy machine.
+API_PORT="${E2E_API_PORT:-28000}"
+WEB_PORT="${E2E_WEB_PORT:-28001}"
+DB_PORT="${E2E_DB_PORT:-28432}"
+FIRESTORE_PORT="${E2E_FIRESTORE_PORT:-28080}"
 DRIVER_PORT="${E2E_DRIVER_PORT:-4444}"
 PROJECT=excess-budget-e2e
 DB_CONTAINER=excess-e2e-db
@@ -102,7 +104,8 @@ find_chromedriver() {
   if [[ -z "$found" ]]; then
     command -v npx >/dev/null 2>&1 ||
       die "No chromedriver found. Install one matching Chrome $version, or install Node so it can be downloaded."
-    log "Downloading chromedriver $version (once) into $cache"
+    # To stderr: stdout is this function's result.
+    log "Downloading chromedriver $version (once) into $cache" >&2
     npx -y @puppeteer/browsers install "chromedriver@$version" --path "$cache" >&2
     found="$(find "$cache" -type f -name chromedriver -path "*$version*" | head -1)"
   fi
