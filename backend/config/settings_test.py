@@ -12,6 +12,8 @@ import os
 
 # Provide defaults for any required env-vars before the real settings module loads
 os.environ.setdefault("DJANGO_SECRET_KEY", "test-only-secret-key-not-for-production")
+# The test client speaks plain HTTP. test_production_settings.py covers the rest.
+os.environ.setdefault("DJANGO_SECURE_SSL", "false")
 
 # Import everything from the main settings module
 from config.settings import *  # noqa: F401, F403, E402
@@ -46,3 +48,8 @@ DATABASES = {
         "NAME": ":memory:",
     }
 }
+
+# Tests make far more requests than a person would, so rate limits are off
+# unless a test turns them on (apps/common/tests/test_throttling.py).
+THROTTLE_RATES = dict.fromkeys(THROTTLE_RATES)  # noqa: F405
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
