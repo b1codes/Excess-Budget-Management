@@ -140,6 +140,14 @@ wb-check:  ## Widgetbook: format check, analyze, and use-case smoke tests.
 e2e:  ## E2E journeys in Chrome against the full stack (needs Docker, Chrome, uv).
 	FLUTTER="$(FLUTTER)" frontend/tool/e2e.sh $(ARGS)
 
+.PHONY: monkey
+monkey:  ## Random input on the app with a fake API (SEED=<n>, MONKEY_MINUTES=<n>).
+	FLUTTER="$(FLUTTER)" frontend/tool/monkey.sh $(ARGS)
+
+.PHONY: monkey-e2e
+monkey-e2e:  ## The same in Chrome against the full stack (needs what e2e needs).
+	E2E_TARGET=integration_test/monkey_test.dart FLUTTER="$(FLUTTER)" frontend/tool/e2e.sh $(ARGS)
+
 # --- Infra ----------------------------------------------------------------
 
 TERRAFORM    ?= terraform
@@ -153,7 +161,7 @@ tf-check:  ## Terraform: fmt check + validate (no backend, no AWS creds needed).
 # --- CI parity ------------------------------------------------------------
 
 .PHONY: ci
-ci: lint format-check openapi-check test-cov fe-check fe-test-cov wb-check tf-check e2e  ## Run every CI check locally (needs `make up`).
+ci: lint format-check openapi-check test-cov fe-check fe-test-cov monkey wb-check tf-check e2e  ## Run every CI check locally (needs `make up`).
 
 .PHONY: health
 health:  ## Hit the /health endpoint from the host.

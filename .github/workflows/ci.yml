@@ -164,6 +164,19 @@ jobs:
           path: frontend/coverage/
           if-no-files-found: ignore
 
+      # One round of random input with a fixed seed. The nightly run
+      # (nightly-fuzz.yml) goes on for longer, with a new seed each time.
+      - name: Monkey test
+        run: tool/monkey.sh
+
+      - name: Upload monkey action logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: monkey
+          path: frontend/build/monkey/
+          if-no-files-found: ignore
+
   widgetbook:
     name: Widgetbook · codegen, analyze, smoke tests
     runs-on: ubuntu-latest
