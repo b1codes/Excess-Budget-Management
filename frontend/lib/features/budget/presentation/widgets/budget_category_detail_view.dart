@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/widgets/trailing_amount.dart';
+import '../../../../core/navigation.dart';
 import '../../bloc/budget_bloc.dart';
 import '../../bloc/budget_category_detail_bloc.dart';
 import '../../bloc/budget_category_detail_event.dart';
@@ -62,7 +64,7 @@ class BudgetCategoryDetailView extends StatelessWidget {
                 elevation: 0,
                 leading: IconButton(
                   icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () => context.popOnce(),
                 ),
                 actions: [
                   IconButton(
@@ -387,7 +389,7 @@ class BudgetCategoryDetailView extends StatelessWidget {
                 : (isExpense ? 'Expense' : 'Income'),
           ),
           subtitle: Text(DateFormat.yMMMd().format(date)),
-          trailing: Text(
+          trailing: TrailingAmount(
             (isExpense ? '-' : '+') + format.format(amount),
             style: TextStyle(
               color: isExpense
@@ -421,21 +423,26 @@ class BudgetCategoryDetailView extends StatelessWidget {
     final budgetBloc = context.read<BudgetBloc>();
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Delete Category'),
         content: Text(
           'Are you sure you want to delete "${category.name}"? This will not delete the associated transactions but they will no longer be linked to this category.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => dialogContext.popOnce(),
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () {
+              if (!dialogContext.popOnce()) return;
               budgetBloc.add(DeleteBudgetCategory(category.id));
-              Navigator.pop(context); // Close dialog
-              Navigator.pop(context); // Close detail view
+              // Close the detail view too. It's in the tab's navigator and the
+              // dialog in the root one, so each needs its own context.
+              //
+              // Regression: both pops used the dialog's, and the second closed
+              // the whole app shell. Found by the monkey test.
+              context.popOnce();
             },
             child: Text(
               'Delete',

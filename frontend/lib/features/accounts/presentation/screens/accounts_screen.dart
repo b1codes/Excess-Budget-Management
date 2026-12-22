@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/navigation.dart';
 import '../../../../core/breakpoints.dart';
 import '../../../../core/widgets/master_detail_layout.dart';
 import '../../bloc/account_bloc.dart';
@@ -32,8 +33,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
           content: SingleChildScrollView(
             child: AccountForm(
               account: account,
-              onSaved: () => Navigator.pop(context),
-              onCancel: () => Navigator.pop(context),
+              onSaved: () => context.popOnce(),
+              onCancel: () => context.popOnce(),
             ),
           ),
         );
@@ -54,7 +55,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           ),
           child: AccountDetailView(
             account: account,
-            onDelete: () => Navigator.pop(context),
+            onDelete: () => context.popOnce(),
           ),
         ),
       );

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/navigation.dart';
+import '../../../../core/widgets/linked_item_dropdown.dart';
 import '../../bloc/budget_bloc.dart';
 import '../../bloc/bulk_expenses_bloc.dart';
 import '../../models/budget_category.dart';
@@ -27,7 +29,7 @@ class _BulkExpenseTabState extends State<BulkExpenseTab> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Expenses saved successfully')),
           );
-          Navigator.of(context).pop();
+          context.popOnce();
         }
         if (state.submissionError != null) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -126,14 +128,12 @@ class _BulkExpenseTabState extends State<BulkExpenseTab> {
                                               val,
                                               'Category',
                                             ),
-                                        items: categories
-                                            .map(
-                                              (c) => DropdownMenuItem(
-                                                value: c.id,
-                                                child: Text(c.name),
-                                              ),
-                                            )
-                                            .toList(),
+                                        items: linkedItems(
+                                          items: categories.map(
+                                            (c) => (id: c.id, name: c.name),
+                                          ),
+                                          selected: row.budgetCategoryId,
+                                        ),
                                         onChanged: (val) => context
                                             .read<BulkExpensesBloc>()
                                             .add(
@@ -171,11 +171,11 @@ class _BulkExpenseTabState extends State<BulkExpenseTab> {
                                       value: null,
                                       child: Text('No Account'),
                                     ),
-                                    ...accounts.map(
-                                      (a) => DropdownMenuItem(
-                                        value: a.id,
-                                        child: Text(a.name),
+                                    ...linkedItems(
+                                      items: accounts.map(
+                                        (a) => (id: a.id, name: a.name),
                                       ),
+                                      selected: row.accountId,
                                     ),
                                   ],
                                   onChanged: (val) =>

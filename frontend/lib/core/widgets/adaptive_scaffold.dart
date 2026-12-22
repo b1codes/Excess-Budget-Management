@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import '../breakpoints.dart';
+import '../navigation.dart';
 
 class AdaptiveScaffold extends StatefulWidget {
   final Widget navigationShell;
@@ -52,7 +52,7 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold> {
           actions: [
             IconButton(
               icon: const Icon(Icons.person_outline),
-              onPressed: () => context.push('/profile'),
+              onPressed: () => context.pushOnce('/profile'),
               tooltip: 'Profile Settings',
             ),
           ],
@@ -135,7 +135,7 @@ class _AdaptiveScaffoldState extends State<AdaptiveScaffold> {
                 actions: [
                   IconButton(
                     icon: const Icon(Icons.person_outline),
-                    onPressed: () => context.push('/profile'),
+                    onPressed: () => context.pushOnce('/profile'),
                     tooltip: 'Profile Settings',
                   ),
                 ],

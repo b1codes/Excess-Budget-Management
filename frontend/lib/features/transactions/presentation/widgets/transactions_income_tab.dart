@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/widgets/load_error.dart';
 import '../../bloc/transaction_income_bloc.dart';
 import '../../bloc/transaction_income_event.dart';
 import '../../bloc/transaction_income_state.dart';
@@ -20,7 +21,12 @@ class TransactionsIncomeTab extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
         if (state is TransactionIncomeError) {
-          return Center(child: Text('Error: ${state.message}'));
+          return LoadError(
+            message: state.message,
+            onRetry: () => context.read<TransactionIncomeBloc>().add(
+              FetchTransactionIncome(),
+            ),
+          );
         }
         if (state is TransactionIncomeLoaded) {
           final income = state.income;

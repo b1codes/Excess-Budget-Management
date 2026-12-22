@@ -18,7 +18,17 @@ class BulkEntryScreen extends StatefulWidget {
   State<BulkEntryScreen> createState() => _BulkEntryScreenState();
 }
 
-class _BulkEntryScreenState extends State<BulkEntryScreen> {
+class _BulkEntryScreenState extends State<BulkEntryScreen>
+    with SingleTickerProviderStateMixin {
+  // Not a DefaultTabController: see TransactionsScreen.
+  late final _tabs = TabController(length: 2, vsync: this);
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -46,21 +56,22 @@ class _BulkEntryScreenState extends State<BulkEntryScreen> {
               BulkIncomeBloc(repository: IncomeRepository(client: apiClient)),
         ),
       ],
-      child: DefaultTabController(
-        length: 2,
-        child: Scaffold(
-          appBar: AppBar(
-            title: const Text('Bulk Entry'),
-            bottom: const TabBar(
-              tabs: [
-                Tab(text: 'Expenses'),
-                Tab(text: 'Income'),
-              ],
-            ),
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Bulk Entry'),
+          bottom: TabBar(
+            controller: _tabs,
+            tabs: const [
+              Tab(text: 'Expenses'),
+              Tab(text: 'Income'),
+            ],
           ),
-          body: const TabBarView(children: [BulkExpenseTab(), BulkIncomeTab()]),
-          bottomNavigationBar: const ProjectedBalanceSummary(),
         ),
+        body: TabBarView(
+          controller: _tabs,
+          children: const [BulkExpenseTab(), BulkIncomeTab()],
+        ),
+        bottomNavigationBar: const ProjectedBalanceSummary(),
       ),
     );
   }

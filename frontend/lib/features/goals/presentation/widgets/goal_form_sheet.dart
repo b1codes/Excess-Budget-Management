@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/navigation.dart';
 import '../../models/goal.dart';
 import '../../../accounts/bloc/account_bloc.dart';
 import '../../../../core/utils/validation_utils.dart';
@@ -229,13 +230,15 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                       firstDate: DateTime.now(),
                       lastDate: DateTime.now().add(const Duration(days: 3650)),
                     );
-                    if (date != null) setState(() => _targetDate = date);
+                    if (date == null || !mounted) return;
+                    setState(() => _targetDate = date);
                   },
                 ),
                 const SizedBox(height: 24),
                 ElevatedButton(
                   onPressed: () {
-                    if (_formKey.currentState!.validate()) {
+                    if (_formKey.currentState!.validate() &&
+                        context.popOnce()) {
                       widget.onSave(
                         _nameController.text,
                         double.parse(_targetAmountController.text),
@@ -244,7 +247,6 @@ class _GoalFormSheetState extends State<GoalFormSheet> {
                         _targetDate,
                         _accountIds,
                       );
-                      Navigator.pop(context);
                     }
                   },
                   child: const Text('Save Goal'),

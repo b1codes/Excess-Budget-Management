@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/widgets/load_error.dart';
 import '../../bloc/transaction_expenses_bloc.dart';
 import '../../bloc/transaction_expenses_event.dart';
 import '../../bloc/transaction_expenses_state.dart';
@@ -22,7 +23,12 @@ class TransactionsExpensesTab extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
         if (state is TransactionExpensesError) {
-          return Center(child: Text('Error: ${state.message}'));
+          return LoadError(
+            message: state.message,
+            onRetry: () => context.read<TransactionExpensesBloc>().add(
+              FetchTransactionExpenses(),
+            ),
+          );
         }
         if (state is TransactionExpensesLoaded) {
           final expenses = state.expenses;

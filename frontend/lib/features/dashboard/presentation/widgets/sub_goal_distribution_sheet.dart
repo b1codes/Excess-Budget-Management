@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/utils/validation_utils.dart';
 import '../../../goals/models/goal.dart';
 
 class SubGoalDistributionSheet extends StatefulWidget {
@@ -128,7 +129,7 @@ class _SubGoalDistributionSheetState extends State<SubGoalDistributionSheet> {
                           onChanged: (val) {
                             setState(() {
                               _distribution[sg.id] =
-                                  double.tryParse(val) ?? 0.0;
+                                  ValidationUtils.parseAmount(val) ?? 0.0;
                               _remaining =
                                   widget.amount -
                                   (_distribution.values.isNotEmpty
