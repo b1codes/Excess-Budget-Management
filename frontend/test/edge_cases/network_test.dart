@@ -1,5 +1,7 @@
 // Slow, failing and expired connections.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/features/auth/bloc/auth_event.dart';
@@ -190,6 +192,79 @@ void main() {
       await tester.settle();
       expect(find.text('Save All Expenses'), findsOneWidget);
     });
+  });
+
+  // Regression: the result was handled in the tab, which is disposed once the
+  // other one shows. The rows stayed, and could be saved again. Found in an E2E
+  // run.
+  group('switching tabs while bulk entry is saving', () {
+    for (final (tab, other, save, saved) in [
+      (
+        'Expenses',
+        'Income',
+        'Save All Expenses',
+        'Expenses saved successfully',
+      ),
+      ('Income', 'Expenses', 'Save All Income', 'Income saved successfully'),
+    ]) {
+      Future<void> saveAndSwitch(WidgetTester tester, StatefulApi api) async {
+        Finder tabNamed(String name) =>
+            find.descendant(of: find.byType(TabBar), matching: find.text(name));
+        await tester.tapAndSettle(tabNamed(tab));
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Amount'),
+          '12.50',
+        );
+        await tester.enterText(
+          find.ancestor(
+            of: find.textContaining('Description'),
+            matching: find.byType(TextFormField),
+          ),
+          'Milk',
+        );
+        if (tab == 'Expenses') {
+          await tester.tapAndSettle(find.text('Category'));
+          await tester.tapAndSettle(find.text('Groceries').last);
+        }
+        // As putting the keyboard away does. A focused field keeps its tab alive.
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.settle();
+        api.held = Completer();
+        await tester.tapAndSettle(find.text(save));
+        await tester.tapAndSettle(tabNamed(other));
+        expect(find.text(save), findsNothing);
+        expect(find.text('Bulk Entry'), findsWidgets);
+      }
+
+      testApp('$tab: says so and closes', path: '/bulk-entry', (
+        tester,
+        api,
+        app,
+      ) async {
+        await saveAndSwitch(tester, api);
+        final before = api.expenses.length + api.income.length;
+        api.held!.complete();
+        await tester.settle();
+
+        expect(api.expenses.length + api.income.length, before + 1);
+        expect(find.text(saved), findsOneWidget);
+        expect(find.byType(TabBar), findsNothing);
+      });
+
+      testApp('$tab: reports a failure and stays', path: '/bulk-entry', (
+        tester,
+        api,
+        app,
+      ) async {
+        await saveAndSwitch(tester, api);
+        api.weather = Weather.down;
+        api.held!.complete();
+        await tester.settle();
+
+        expect(find.textContaining('Connection failed'), findsOneWidget);
+        expect(find.byType(TabBar), findsOneWidget);
+      });
+    }
   });
 
   // Regression: when the request that failed with a 401 failed again after the

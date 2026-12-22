@@ -7,6 +7,7 @@
 // can't drift from the real API. Rollups (balances, spending, goal progress)
 // mirror backend/apps/common/rollups.py.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -54,6 +55,9 @@ class StatefulApi implements HttpClientAdapter {
   final Random _random;
 
   Weather weather = Weather.good;
+
+  /// While set, requests wait for it to complete before being handled.
+  Completer<void>? held;
 
   /// Whether the session is valid. While false, secured endpoints and
   /// /auth/refresh answer 401.
@@ -214,7 +218,8 @@ class StatefulApi implements HttpClientAdapter {
         ),
       );
     }
-    if (weather.offline) _drop(options);
+    await held?.future;
+    if (this.weather.offline) _drop(options);
 
     (int, Object?) result = (500, null);
     if (_random.nextDouble() < weather.failureRate) {

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-import '../../../../core/navigation.dart';
 import '../../../../core/widgets/linked_item_dropdown.dart';
 import '../../bloc/bulk_income_bloc.dart';
 import '../../../accounts/bloc/account_bloc.dart';
@@ -23,23 +22,8 @@ class _BulkIncomeTabState extends State<BulkIncomeTab> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<BulkIncomeBloc, BulkIncomeState>(
-      listener: (context, state) {
-        if (state.isSuccess) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Income saved successfully')),
-          );
-          context.popOnce();
-        }
-        if (state.submissionError != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(state.submissionError!),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      },
+    // The result of saving is handled in BulkEntryScreen.
+    return BlocBuilder<BulkIncomeBloc, BulkIncomeState>(
       builder: (context, state) {
         return Form(
           key: _formKey,

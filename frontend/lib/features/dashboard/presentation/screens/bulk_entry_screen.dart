@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/api/api_client.dart';
+import '../../../../core/navigation.dart';
 import '../../../accounts/bloc/account_bloc.dart';
 import '../../../budget/bloc/budget_bloc.dart';
 import '../../../budget/bloc/bulk_expenses_bloc.dart';
@@ -56,23 +57,58 @@ class _BulkEntryScreenState extends State<BulkEntryScreen>
               BulkIncomeBloc(repository: IncomeRepository(client: apiClient)),
         ),
       ],
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Bulk Entry'),
-          bottom: TabBar(
-            controller: _tabs,
-            tabs: const [
-              Tab(text: 'Expenses'),
-              Tab(text: 'Income'),
-            ],
+      // Regression: these were in the tabs. A tab that isn't showing is
+      // disposed, so switching tabs while saving lost the result: no message,
+      // and the saved rows still there to be saved again.
+      child: MultiBlocListener(
+        listeners: [
+          BlocListener<BulkExpensesBloc, BulkExpensesState>(
+            listener: (context, state) => _onSaved(
+              context,
+              success: state.isSuccess ? 'Expenses saved successfully' : null,
+              error: state.submissionError,
+            ),
           ),
+          BlocListener<BulkIncomeBloc, BulkIncomeState>(
+            listener: (context, state) => _onSaved(
+              context,
+              success: state.isSuccess ? 'Income saved successfully' : null,
+              error: state.submissionError,
+            ),
+          ),
+        ],
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Bulk Entry'),
+            bottom: TabBar(
+              controller: _tabs,
+              tabs: const [
+                Tab(text: 'Expenses'),
+                Tab(text: 'Income'),
+              ],
+            ),
+          ),
+          body: TabBarView(
+            controller: _tabs,
+            children: const [BulkExpenseTab(), BulkIncomeTab()],
+          ),
+          bottomNavigationBar: const ProjectedBalanceSummary(),
         ),
-        body: TabBarView(
-          controller: _tabs,
-          children: const [BulkExpenseTab(), BulkIncomeTab()],
-        ),
-        bottomNavigationBar: const ProjectedBalanceSummary(),
       ),
     );
+  }
+
+  void _onSaved(BuildContext context, {String? success, String? error}) {
+    if (success != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(success)));
+      context.popOnce();
+    }
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error), backgroundColor: Colors.red),
+      );
+    }
   }
 }
