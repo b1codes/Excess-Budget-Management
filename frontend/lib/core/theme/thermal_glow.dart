@@ -13,6 +13,10 @@ import 'motion.dart';
 /// instead of relying on Material's default `InkWell` splash; the splash
 /// is a flat wash of one color; this is a directional, physically-motivated
 /// glow anchored to the actual touch point.
+///
+/// Like a Material button, it's a button to screen readers, takes keyboard
+/// focus (drawn as a ring in the primary color) and is activated by Enter or
+/// Space.
 class ThermalGlow extends StatefulWidget {
   const ThermalGlow({
     super.key,
@@ -36,6 +40,7 @@ class _ThermalGlowState extends State<ThermalGlow>
   AnimationController? _spring;
   Offset _origin = Offset.zero;
   double _scale = 1;
+  bool _showFocus = false;
 
   @override
   void initState() {
@@ -97,7 +102,7 @@ class _ThermalGlowState extends State<ThermalGlow>
     final mediaQuery = MediaQuery.maybeOf(context);
     final reduceMotion = mediaQuery?.disableAnimations ?? false;
 
-    return GestureDetector(
+    final surface = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: widget.onTap,
       onTapDown: reduceMotion ? null : _onDown,
@@ -129,10 +134,43 @@ class _ThermalGlowState extends State<ThermalGlow>
                     ),
                   ),
                 ),
+              if (_showFocus)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(
+                          widget.borderRadius,
+                        ),
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.primary,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
       ),
+    );
+
+    final onTap = widget.onTap;
+    if (onTap == null) return surface;
+    return FocusableActionDetector(
+      onShowFocusHighlight: (show) => setState(() => _showFocus = show),
+      actions: {
+        // Enter sends ButtonActivateIntent on the web, ActivateIntent
+        // elsewhere.
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) => onTap(),
+        ),
+        ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+          onInvoke: (_) => onTap(),
+        ),
+      },
+      child: Semantics(button: true, child: surface),
     );
   }
 }
