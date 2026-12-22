@@ -75,8 +75,18 @@ class AuthInterceptor extends QueuedInterceptor {
     } finally {
       _inflightRefresh = null;
     }
-    final retried = await dio.fetch(err.requestOptions);
-    handler.resolve(retried);
+    // Regression: the retry went through [dio], whose error queue waits for
+    // this handler. When the retry failed too (offline, a 422, a 500), it hung,
+    // and so did every later error: the app loaded forever. The separate
+    // instance has no queue, so a failure comes back here to be passed on.
+    final options = err.requestOptions;
+    options.headers['Authorization'] =
+        'Bearer ${await tokenStore.readAccess()}';
+    try {
+      handler.resolve(await _refreshDio.fetch<dynamic>(options));
+    } on DioException catch (retryError) {
+      handler.next(retryError);
+    }
   }
 
   Future<void> _refresh() async {
