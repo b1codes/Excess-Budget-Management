@@ -154,6 +154,21 @@ THROTTLE_RATES = {
     "suggestions": env_rate("THROTTLE_SUGGESTIONS", "20/h"),
 }
 
+# Seconds each worker keeps its database connection. 0 opens one per request,
+# which is slow and, under load, can run out of ports.
+DATABASES["default"]["CONN_MAX_AGE"] = env_int("DATABASE_CONN_MAX_AGE", default=0)
+
+# To stderr, for whatever runs the container to collect. Django's default only
+# writes to the console when DEBUG is on, so in production a 500 left no trace.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+    "loggers": {"django": {"handlers": ["console"], "level": "INFO", "propagate": False}},
+}
+
 AUTH_USER_MODEL = "users.User"
 AUTH_PASSWORD_VALIDATORS = [
     {

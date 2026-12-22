@@ -108,6 +108,21 @@ def test_malformed_values_stop_startup(env):
         load(**env)
 
 
+def test_connection_reuse_is_configurable():
+    with patch.dict("os.environ", PRODUCTION | {"DATABASE_CONN_MAX_AGE": "60"}, clear=True):
+        with patch("dotenv.load_dotenv"):
+            path = Path(current.BASE_DIR) / "config" / "settings.py"
+            assert runpy.run_path(str(path))["DATABASES"]["default"]["CONN_MAX_AGE"] == 60
+
+
+def test_unhandled_errors_are_logged_in_production():
+    # Regression: Django's default logging prints nothing with DEBUG off.
+    django = load()["LOGGING"]["loggers"]["django"]
+    handler = load()["LOGGING"]["handlers"][django["handlers"][0]]
+    assert handler["class"] == "logging.StreamHandler"
+    assert "filters" not in handler
+
+
 # --- System checks --------------------------------------------------------------
 
 
