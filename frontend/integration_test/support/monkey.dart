@@ -8,6 +8,7 @@
 
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -142,6 +143,18 @@ class Monkey {
     // the pages finds the wrong one. Only an assertion: release builds are fine.
     if (message.contains('heroes.dart') && message.contains('manifest.')) {
       return find.byType(SnackBar, skipOffstage: false).evaluate().isNotEmpty;
+    }
+    // Resizing the window under a full-screen page. The hidden page below is
+    // rebuilt for the new size but keeps its old width until it's shown again,
+    // so it can be a wide layout in a phone's width. Any tile that's really on
+    // screen and too narrow still fails.
+    if (message.contains('widget consumes the entire tile width')) {
+      return find
+          .byType(ListTile)
+          .evaluate()
+          .map((tile) => tile.renderObject)
+          .whereType<RenderBox>()
+          .every((box) => box.constraints.maxWidth > 200);
     }
     // Two fingers on a date picker's OK and its calendar/keyboard switch.
     if (message.startsWith('Null check operator used on a null value')) {
@@ -342,6 +355,11 @@ class Monkey {
   /// The system back button. On the first page Flutter lets the platform close
   /// the app, which in a test does nothing.
   Future<String> _back() async {
+    // In a browser, it would leave the page and end the test.
+    final nothingOpen = !tester
+        .stateList<NavigatorState>(find.byType(Navigator))
+        .any((navigator) => navigator.canPop());
+    if (kIsWeb && nothingOpen) return '(nothing to close)';
     await tester.binding.handlePopRoute();
     return '';
   }

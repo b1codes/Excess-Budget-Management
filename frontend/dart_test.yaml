@@ -1,0 +1,6 @@
+tags:
+  # Random input, so its coverage says nothing: kept out of plain `flutter test`
+  # and the coverage gate. Run it with tool/monkey.sh.
+  monkey:
+    skip: "run with tool/monkey.sh"
+    timeout: 10m
