@@ -63,6 +63,7 @@ void main() {
       expect(find.byType(Auth0MockSheet), findsNothing);
       final claims = _payload(tokens.single);
       expect(claims['email'], 'google-user@example.com');
+      expect(claims['email_verified'], isTrue);
       expect(claims['name'], 'Google User');
       expect(claims['iss'], 'https://${Constants.auth0Domain}/');
       expect(claims['aud'], Constants.auth0Audience);
@@ -139,9 +140,12 @@ void main() {
       );
     });
 
-    Future<void> pumpForm(WidgetTester tester) => pumpHarness(
+    Future<void> pumpForm(
+      WidgetTester tester, {
+      LoginForm form = const LoginForm(),
+    }) => pumpHarness(
       tester,
-      const SingleChildScrollView(child: LoginForm()),
+      SingleChildScrollView(child: form),
       blocs: [BlocProvider<AuthBloc>.value(value: auth)],
       size: const Size(800, 1400),
     );
@@ -175,8 +179,23 @@ void main() {
       expect(find.text('Forgot password not implemented yet'), findsOneWidget);
     });
 
-    testWidgets('Auth0 sign-in sends the token to the bloc', (tester) async {
+    // Regression: the mock sheet, which signs anyone in as anyone, was
+    // reachable from the login screen of every build.
+    testWidgets('does not offer Auth0 unless the mock is asked for', (
+      tester,
+    ) async {
+      expect(Constants.auth0MockEnabled, isFalse);
       await pumpForm(tester);
+      expect(find.text('Continue with Auth0'), findsNothing);
+      expect(find.text('OR'), findsNothing);
+      expect(find.text('Login'), findsOneWidget);
+      expect(find.text('Sign up'), findsOneWidget);
+    });
+
+    testWidgets('mock Auth0 sign-in sends the token to the bloc', (
+      tester,
+    ) async {
+      await pumpForm(tester, form: const LoginForm(auth0Mock: true));
       await tester.tap(find.text('Continue with Auth0'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue with Google'));

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 class Constants {
   // Base URL of the Django backend's NinjaAPI mount. Override via
   // --dart-define=API_BASE_URL=https://api.excess.example.com/api/v1.
@@ -22,4 +24,11 @@ class Constants {
     'AUTH0_AUDIENCE',
     defaultValue: 'https://api.excessbudget.com/',
   );
+
+  /// Offer the mock Auth0 sign-in sheet, whose tokens anyone could forge. For
+  /// local development with --dart-define=AUTH0_MOCK=true, against a backend
+  /// running with AUTH0_ALLOW_MOCK_TOKENS=true. Constant false outside debug
+  /// builds, so the sheet is compiled out of releases whatever is defined.
+  static const bool auth0MockEnabled =
+      kDebugMode && bool.fromEnvironment('AUTH0_MOCK');
 }

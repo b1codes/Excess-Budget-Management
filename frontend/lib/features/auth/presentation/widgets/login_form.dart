@@ -1,13 +1,20 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../bloc/auth_bloc.dart';
 import '../../bloc/auth_event.dart';
 import '../../bloc/auth_state.dart';
+import '../../../../core/constants.dart';
 import 'auth0_mock_sheet.dart';
 
 class LoginForm extends StatefulWidget {
-  const LoginForm({super.key});
+  const LoginForm({super.key, this.auth0Mock = Constants.auth0MockEnabled});
+
+  /// Whether to offer Auth0 through the mock sheet, the only Auth0 sign-in the
+  /// app has so far. Without it there is nothing for the button to do, so it's
+  /// hidden. Ignored outside debug builds.
+  final bool auth0Mock;
 
   @override
   State<LoginForm> createState() => _LoginFormState();
@@ -154,50 +161,52 @@ class _LoginFormState extends State<LoginForm> {
                     : const Text('Login', style: TextStyle(fontSize: 16)),
               ),
               const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: Divider(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                    child: Text(
-                      'OR',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 12,
+              if (kDebugMode && widget.auth0Mock) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: Divider(
+                        color: Theme.of(context).colorScheme.outline,
                       ),
                     ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      child: Text(
+                        'OR',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Divider(
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: isLoading ? null : _loginWithAuth0,
+                  icon: const Icon(
+                    Icons.security,
+                    size: 20,
+                    color: Color(0xFFEB5424),
                   ),
-                  Expanded(
-                    child: Divider(
+                  label: const Text('Continue with Auth0'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    side: BorderSide(
                       color: Theme.of(context).colorScheme.outline,
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: isLoading ? null : _loginWithAuth0,
-                icon: const Icon(
-                  Icons.security,
-                  size: 20,
-                  color: Color(0xFFEB5424),
-                ),
-                label: const Text('Continue with Auth0'),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  side: BorderSide(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
+              ],
               Wrap(
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,

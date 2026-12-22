@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../../../core/constants.dart';
 
+/// Stands in for Auth0's sign-in page during local development. Its tokens are
+/// unsigned, so only a backend with AUTH0_ALLOW_MOCK_TOKENS and DEBUG on takes
+/// them. See [Constants.auth0MockEnabled].
 class Auth0MockSheet extends StatefulWidget {
   final Function(String token) onLogin;
 
@@ -28,6 +31,7 @@ class _Auth0MockSheetState extends State<Auth0MockSheet> {
     final headerJson = jsonEncode({'alg': 'none', 'typ': 'JWT'});
     final payloadJson = jsonEncode({
       'email': email,
+      'email_verified': true,
       'name': name,
       'picture': picture,
       'iss': 'https://${Constants.auth0Domain}/',
