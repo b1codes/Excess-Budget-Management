@@ -125,7 +125,7 @@ to `main`, and on demand. Each area has its own job, and each one has a matching
 | Backend · lint | `ruff check` + `ruff format --check`, OpenAPI snapshot is current | `make lint format-check openapi-check` |
 | Backend · tests + coverage | pytest against the Firestore emulator, coverage gate | `make test-cov` (after `make up`) |
 | Frontend | `dart format`, `flutter analyze`, tests, coverage gate | `make fe-check fe-test-cov` |
-| Widgetbook | generated catalog is current, format, analyze, use-case smoke tests | `make wb-check` |
+| Widgetbook | generated catalog is current, format, analyze, use-case smoke and accessibility tests | `make wb-check` |
 | Infra | `terraform fmt -check` + `terraform validate` (no AWS credentials) | `make tf-check` |
 | E2E | critical user journeys in Chrome against the full stack | `make e2e` (no `make up` needed) |
 
@@ -173,6 +173,14 @@ any fixtures) to the new shape. Don't loosen the checker.
 - `mocks.dart`: mocktail repository mocks and model builders for bloc tests.
 - `widget_harness.dart`: `pumpHarness` (the app theme plus providers) and
   `MockBloc`s for the app-wide blocs.
+- `app_fonts.dart`: `setUpAll(loadAppFonts)` renders text in the app's real
+  fonts. Use it in any test where the size or look of text matters.
+- `accessibility/`: measures contrast on rendered screens and finds small tap
+  targets, missing labels and cut-off text. Problems waiting for a design
+  decision are in `known_gaps.dart`, which may only shrink.
+
+**Accessibility** is checked for every Widgetbook use case, so adding a widget to
+the catalog covers it. See `frontend/widgetbook/README.md`.
 
 **End-to-end journeys.** `frontend/integration_test/` drives the real web app in
 Chrome against a production-like backend: Django under gunicorn with `DEBUG` off,

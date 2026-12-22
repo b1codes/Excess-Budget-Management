@@ -44,7 +44,10 @@ lib/
     ├── core/                  # theme tokens, glass, glow, layout widgets
     └── features/              # one file per feature: accounts, auth, …
 test/
-└── use_cases_smoke_test.dart  # renders every use case in every scenario
+├── use_cases_smoke_test.dart  # renders every use case in every scenario
+├── accessibility_test.dart    # checks every use case against WCAG AA
+├── screen_reader_and_keyboard_test.dart  # uses the main screens without touch
+└── helpers/use_cases.dart     # shows one use case on its own in a test
 ```
 
 The navigation tree mirrors `frontend/lib` (it is derived from each
@@ -91,13 +94,13 @@ fresh environment, so state never leaks between catalog entries.
    ```
 
 2. Run `dart run build_runner build`.
-3. Run `flutter test`. The smoke test picks the new use case up
-   automatically.
+3. Run `flutter test`. The smoke and accessibility tests pick the
+   new use case up automatically.
 
 Conventions:
 
 - Wrap standalone components in `ComponentFrame` (padding, max width,
-  list-like unbounded height). Screens render bare.
+  scrolling like a list). Screens render bare.
 - Use `Fixtures` for sample data rather than inline literals, so data stays
   consistent across use cases and stable for screenshots.
 - If a widget needs a bloc its parent screen or route normally provides,
@@ -112,9 +115,13 @@ Conventions:
 
 `flutter test` pumps every use case inside the real Widgetbook shell for
 Populated (compact and expanded), Empty, Error and Loading, and fails on any
-exception. `RenderFlex` overflows are logged rather than failed:
-`flutter_test` draws each glyph as a 1em square and can't load the app's
-Google Fonts, so text-width overflows there don't reflect the real app.
+exception or overflow. Text is drawn in the app's real fonts.
+
+It also checks the accessibility of every use case: tap targets of 48x48, a
+label and keyboard focus for every control, WCAG AA contrast in both themes, and
+nothing cut off with text at 200%. If a failure needs a design decision, record
+it with a reason in `frontend/test/helpers/accessibility/known_gaps.dart`. Once
+fixed, the entry has to be removed for the tests to pass.
 
 For pixel-level visual regression, connect the repo to
 [Widgetbook Cloud](https://docs.widgetbook.io/cloud). It snapshots each use
