@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -10,6 +11,8 @@ from apps.common.firestore import get_client
 from apps.common.money import normalize, to_cents
 
 COLLECTION = "allocation_suggestions"
+
+logger = logging.getLogger(__name__)
 
 
 def gather_context(user) -> dict:
@@ -81,7 +84,9 @@ def call_gemini(prompt: str) -> dict:
         )
         return json.loads(resp.text)
     except Exception as e:
-        raise UpstreamError(f"Gemini call failed: {e}") from e
+        # The SDK's message can include project, quota and request details.
+        logger.error("Gemini call failed: %s", e)
+        raise UpstreamError("Gemini call failed. Please try again later.") from e
 
 
 def _resolve(excess: Decimal, reply, ctx: dict) -> dict:

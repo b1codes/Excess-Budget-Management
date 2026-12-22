@@ -77,8 +77,10 @@ def test_call_gemini_failures_are_upstream_errors(failure):
     fake_client = MagicMock()
     failure(fake_client)
     with patch("google.genai.Client", return_value=fake_client):
-        with pytest.raises(UpstreamError, match="Gemini call failed"):
+        with pytest.raises(UpstreamError, match="Gemini call failed") as error:
             services.call_gemini("prompt")
+    # The SDK's own message can name the project and quota: logged, not returned.
+    assert "quota" not in error.value.message
 
 
 # --- Context and prompt -------------------------------------------------------------
