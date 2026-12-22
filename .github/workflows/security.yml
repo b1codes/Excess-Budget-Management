@@ -65,6 +65,12 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
 
+      # Its own step, because check-deploy clears the environment, and with it
+      # the cache location that setup-uv saves afterwards.
+      - name: Install dependencies
+        working-directory: backend
+        run: uv sync --frozen
+
       - name: check --deploy
         run: make check-deploy
 
