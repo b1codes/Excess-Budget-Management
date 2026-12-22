@@ -199,3 +199,11 @@ def test_reset_confirm_validates_new_password(anon_api, user):
 def test_patch_me_avatar_url(api):
     body = api.patch("/auth/me", {"avatar_url": "https://example.com/me.png"}).json()
     assert body["avatar_url"] == "https://example.com/me.png"
+
+
+# Regression: these were a 500 on Postgres. Found by the DAST scan.
+@pytest.mark.parametrize("field", ["full_name", "avatar_url"])
+@pytest.mark.parametrize("value", ["x" * 201, "a\x00b"], ids=["too_long", "nul"])
+def test_patch_me_refuses_text_the_database_cannot_hold(api, field, value):
+    assert api.patch("/auth/me", {field: value}).status_code == 422
+    assert api.patch("/auth/me", {field: "x" * 200}).status_code == 200
