@@ -102,7 +102,8 @@ def test_refresh_token_is_not_an_access_token_and_vice_versa(anon_api, user):
 @pytest.mark.parametrize("kind", ["unsigned", "wrong_key"])
 @pytest.mark.parametrize("token_class", [AccessToken, RefreshToken])
 def test_forged_session_tokens_are_rejected(anon_api, user, kind, token_class):
-    claims = {**token_class.for_user(user).payload}
+    # Real claims, so that only the signature can be the reason for refusal.
+    claims = {**token_class(issue_tokens(user)[token_class.token_type]).payload}
     token = {
         "unsigned": lambda: jwt.encode(claims, None, algorithm="none"),
         "wrong_key": lambda: jwt.encode(claims, "x" * 40, algorithm="HS256"),
@@ -129,6 +130,13 @@ def test_password_reset_ends_existing_sessions(anon_api, user):
     fresh = _login(anon_api, user, NEW_PASSWORD).json()
     assert _bearer(fresh["access"]).get("/auth/me").status_code == 200
     assert anon_api.post("/auth/refresh", {"refresh": fresh["refresh"]}).status_code == 200
+
+
+def test_access_token_without_a_session_claim_is_rejected(user):
+    # Nothing could end such a session early, so whatever issues one (a new
+    # login method, say) must use issue_tokens.
+    assert _bearer(str(AccessToken.for_user(user))).get("/auth/me").status_code == 401
+    assert _bearer(issue_tokens(user)["access"]).get("/auth/me").status_code == 200
 
 
 def test_refresh_token_without_a_session_claim_is_rejected(anon_api, user):

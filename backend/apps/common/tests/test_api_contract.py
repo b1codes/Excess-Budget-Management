@@ -18,8 +18,9 @@ from datetime import timedelta
 
 import pytest
 from django.test import Client
-from ninja_jwt.tokens import AccessToken, RefreshToken
+from ninja_jwt.tokens import AccessToken
 
+from apps.users.services import issue_tokens
 from config.api import api as ninja_api
 
 PREFIX = "/api/v1/"
@@ -78,8 +79,14 @@ def _bearer(token: str) -> Client:
     return Client(HTTP_AUTHORIZATION=f"Bearer {token}")
 
 
+def _access(user) -> str:
+    # What the app gets from a login, so that each case below is refused for
+    # its own reason and not for lacking a claim that real tokens have.
+    return issue_tokens(user)["access"]
+
+
 def _expired_access_token(user) -> str:
-    token = AccessToken.for_user(user)
+    token = AccessToken(_access(user))
     token.set_exp(lifetime=-timedelta(seconds=1))
     return str(token)
 
@@ -87,10 +94,10 @@ def _expired_access_token(user) -> str:
 BAD_CREDENTIALS = {
     "no_header": lambda user: Client(),
     "malformed_token": lambda user: _bearer("not-a-jwt"),
-    "wrong_scheme": lambda user: Client(HTTP_AUTHORIZATION=f"Token {AccessToken.for_user(user)}"),
+    "wrong_scheme": lambda user: Client(HTTP_AUTHORIZATION=f"Token {_access(user)}"),
     "expired_token": lambda user: _bearer(_expired_access_token(user)),
-    "refresh_token_as_access": lambda user: _bearer(str(RefreshToken.for_user(user))),
-    "tampered_signature": lambda user: _bearer(str(AccessToken.for_user(user))[:-4] + "AAAA"),
+    "refresh_token_as_access": lambda user: _bearer(issue_tokens(user)["refresh"]),
+    "tampered_signature": lambda user: _bearer(_access(user)[:-4] + "AAAA"),
 }
 
 
@@ -106,7 +113,7 @@ def test_secured_route_rejects_bad_credentials(user, method, path, credential):
 @pytest.mark.django_db
 @pytest.mark.parametrize("method,path", SECURED_ROUTES)
 def test_secured_route_rejects_token_for_deleted_user(user, method, path):
-    client = _bearer(str(AccessToken.for_user(user)))
+    client = _bearer(_access(user))
     user.delete()
     assert _call(client, method, _fill(path)).status_code == 401
 
@@ -114,7 +121,7 @@ def test_secured_route_rejects_token_for_deleted_user(user, method, path):
 @pytest.mark.django_db
 @pytest.mark.parametrize("method,path", SECURED_ROUTES)
 def test_secured_route_rejects_token_for_inactive_user(user, method, path):
-    client = _bearer(str(AccessToken.for_user(user)))
+    client = _bearer(_access(user))
     user.is_active = False
     user.save(update_fields=["is_active"])
     assert _call(client, method, _fill(path)).status_code == 401

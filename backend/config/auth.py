@@ -10,8 +10,8 @@ class JWTAuth(BaseJWTAuth):
 
     def get_user(self, validated_token):
         user = super().get_user(validated_token)
-        fingerprint = validated_token.get(SESSION_CLAIM)
-        if fingerprint is not None and not matches_password(user, fingerprint):
+        # A token without the claim is refused too: issue_tokens always adds it.
+        if not matches_password(user, validated_token.get(SESSION_CLAIM)):
             raise AuthenticationFailed("Session has ended")
         return user
 
