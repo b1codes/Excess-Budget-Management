@@ -32,7 +32,6 @@ class AuthInterceptor extends QueuedInterceptor {
   static const publicPaths = {
     '/auth/signup',
     '/auth/login',
-    '/auth/auth0',
     '/auth/refresh',
     '/auth/password-reset/request',
     '/auth/password-reset/confirm',
@@ -41,6 +40,11 @@ class AuthInterceptor extends QueuedInterceptor {
   static bool _isPublic(RequestOptions options) {
     final path = options.uri.path;
     return publicPaths.any(path.endsWith);
+  }
+
+  static bool _isTemporary(DioException e) {
+    final status = e.response?.statusCode;
+    return status == null || status == 429 || status >= 500;
   }
 
   @override
@@ -68,7 +72,11 @@ class AuthInterceptor extends QueuedInterceptor {
     }
     try {
       await (_inflightRefresh ??= _refresh());
-    } catch (_) {
+    } catch (e) {
+      // Only a refused refresh token ends the session. If the server was
+      // unreachable, failing or rate limiting (429), it's still good: keep it
+      // and report that error, so the user can try again.
+      if (e is DioException && _isTemporary(e)) return handler.next(e);
       await tokenStore.clear();
       await onUnauthenticated();
       return handler.next(err);

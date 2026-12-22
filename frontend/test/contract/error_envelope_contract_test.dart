@@ -29,6 +29,7 @@ void main() {
       403: isA<ApiForbiddenException>(),
       404: isA<ApiNotFoundException>(),
       409: isA<ApiConflictException>(),
+      429: isA<ApiRateLimitedException>(),
       502: isA<ApiUpstreamException>(),
     };
     const codes = {
@@ -36,6 +37,7 @@ void main() {
       403: 'forbidden',
       404: 'not_found',
       409: 'conflict',
+      429: 'rate_limited',
       502: 'upstream_error',
     };
     for (final MapEntry(key: status, value: type) in cases.entries) {

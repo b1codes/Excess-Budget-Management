@@ -72,7 +72,10 @@ class ApiClient {
     final msg =
         err?['message']?.toString() ??
         (detail is List ? _validationMessage(detail) : detail?.toString()) ??
-        'Request failed';
+        // A proxy in front of the API can also answer 429, without our body.
+        (resp.statusCode == 429
+            ? 'Too many requests. Please wait a moment and try again.'
+            : 'Request failed');
     final det = err?['details'] ?? detail;
     switch (resp.statusCode) {
       case 401:
@@ -85,6 +88,8 @@ class ApiClient {
         return ApiConflictException(msg, det);
       case 422:
         return ApiValidationException(msg, det);
+      case 429:
+        return ApiRateLimitedException(msg, det);
       case 502:
         return ApiUpstreamException(msg, det);
       default:

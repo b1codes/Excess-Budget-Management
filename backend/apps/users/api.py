@@ -1,9 +1,9 @@
 from ninja import Router
+from apps.common.throttling import Throttle
 from config.auth import JWTAuth
 from .schemas import (
     SignupIn,
     LoginIn,
-    Auth0LoginIn,
     RefreshIn,
     AuthResultOut,
     TokenPairOut,
@@ -20,31 +20,33 @@ from .services import (
     refresh_tokens,
     request_password_reset,
     confirm_password_reset,
-    authenticate_auth0_token,
 )
 
 router = Router(tags=["auth"])
 
 
-@router.post("/signup", response={201: AuthResultOut}, auth=None, summary="Create a new user")
+@router.post(
+    "/signup",
+    response={201: AuthResultOut},
+    auth=None,
+    throttle=Throttle("signup"),
+    summary="Create a new user",
+)
 def signup(request, payload: SignupIn):
     user = create_user(payload.email, payload.password)
     tokens = issue_tokens(user)
     return 201, {"user": to_user_out(user), **tokens}
 
 
-@router.post("/login", response={200: AuthResultOut}, auth=None, summary="Email/password login")
+@router.post(
+    "/login",
+    response={200: AuthResultOut},
+    auth=None,
+    throttle=Throttle("login"),
+    summary="Email/password login",
+)
 def login(request, payload: LoginIn):
     user = authenticate_user(payload.email, payload.password)
-    tokens = issue_tokens(user)
-    return 200, {"user": to_user_out(user), **tokens}
-
-
-@router.post(
-    "/auth0", response={200: AuthResultOut}, auth=None, summary="Login/signup with Auth0 token"
-)
-def auth0_login(request, payload: Auth0LoginIn):
-    user = authenticate_auth0_token(payload.token)
     tokens = issue_tokens(user)
     return 200, {"user": to_user_out(user), **tokens}
 
@@ -53,6 +55,7 @@ def auth0_login(request, payload: Auth0LoginIn):
     "/refresh",
     response={200: TokenPairOut},
     auth=None,
+    throttle=Throttle("refresh"),
     summary="Exchange refresh for new access+refresh",
 )
 def refresh(request, payload: RefreshIn):
@@ -81,7 +84,11 @@ def patch_me(request, payload: MePatchIn):
 
 
 @router.post(
-    "/password-reset/request", response={204: None}, auth=None, summary="Start password reset flow"
+    "/password-reset/request",
+    response={204: None},
+    auth=None,
+    throttle=Throttle("password_reset_request"),
+    summary="Start password reset flow",
 )
 def password_reset_request(request, payload: PasswordResetRequestIn):
     request_password_reset(payload.email)
@@ -92,6 +99,7 @@ def password_reset_request(request, payload: PasswordResetRequestIn):
     "/password-reset/confirm",
     response={204: None},
     auth=None,
+    throttle=Throttle("password_reset_confirm"),
     summary="Confirm password reset with token",
 )
 def password_reset_confirm(request, payload: PasswordResetConfirmIn):

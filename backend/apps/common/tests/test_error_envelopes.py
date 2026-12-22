@@ -11,8 +11,10 @@ They aren't in openapi.json, so they're pinned here instead.
 from unittest.mock import patch
 
 import pytest
+from django.core.cache import cache
 
 from apps.common.exceptions import UpstreamError
+from config.env import Rate
 
 pytestmark = pytest.mark.django_db
 
@@ -38,6 +40,15 @@ def test_conflict(anon_api, user):
 def test_auth_error(anon_api, user):
     r = anon_api.post("/auth/login", {"email": user.email, "password": "wrong-password"})
     _assert_app_error(r, 401, "auth_error")
+
+
+def test_rate_limited(anon_api, settings):
+    settings.THROTTLE_RATES = {**settings.THROTTLE_RATES, "refresh": Rate(1, 60)}
+    cache.clear()
+    anon_api.post("/auth/refresh", {"refresh": "x"})
+    r = anon_api.post("/auth/refresh", {"refresh": "x"})
+    _assert_app_error(r, 429, "rate_limited")
+    assert int(r["Retry-After"]) == r.json()["error"]["details"]["retry_after"]
 
 
 def test_upstream_error_keeps_details(api):

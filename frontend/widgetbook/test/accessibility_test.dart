@@ -23,10 +23,7 @@ const _tallDesktop = Size(1440, 1600);
 void main() {
   setUpAll(loadAppFonts);
 
-  // The Auth0 mock is about to be removed, so isn't worth fixing.
-  final useCases = collectUseCases()
-      .where((useCase) => !useCase.path.contains('auth0'))
-      .toList();
+  final useCases = collectUseCases();
 
   test('catalog is not empty', () => expect(useCases, isNotEmpty));
 

@@ -103,38 +103,6 @@ void main() {
     );
   });
 
-  group('AuthService.signInWithAuth0', () {
-    test(
-      'happy path: POSTs to /auth/auth0, persists tokens, returns UserProfile',
-      () async {
-        adapter.enqueue(200, {
-          'access': 'access-auth0',
-          'refresh': 'refresh-auth0',
-          'user': {
-            'id': 'user-auth0',
-            'email': 'auth0@example.com',
-            'full_name': 'Auth0 User',
-            'avatar_url': 'https://example.com/avatar.png',
-            'default_savings_ratio': 0.5,
-            'date_joined': '2024-01-01T00:00:00Z',
-          },
-        });
-
-        final profile = await authService.signInWithAuth0('auth0-token-123');
-
-        expect(profile.id, 'user-auth0');
-        expect(profile.email, 'auth0@example.com');
-        expect(profile.fullName, 'Auth0 User');
-        expect(profile.avatarUrl, 'https://example.com/avatar.png');
-        expect(profile.defaultSavingsRatio, 0.5);
-
-        verify(
-          () => tokenStore.write('access-auth0', 'refresh-auth0'),
-        ).called(1);
-      },
-    );
-  });
-
   group('AuthService.signUp', () {
     test(
       'happy path: POSTs to /auth/signup, persists tokens, returns UserProfile',

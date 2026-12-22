@@ -97,28 +97,6 @@ void main() {
     );
   });
 
-  group('AuthAuth0LoginRequested', () {
-    blocTest<AuthBloc, AuthState>(
-      'emits loading, then authenticated',
-      setUp: () => when(
-        () => auth.signInWithAuth0('id-token'),
-      ).thenAnswer((_) async => kProfile),
-      build: build,
-      act: (b) => b.add(const AuthAuth0LoginRequested('id-token')),
-      expect: () => [AuthLoading(), const AuthAuthenticated(kProfile)],
-    );
-
-    blocTest<AuthBloc, AuthState>(
-      'emits the server message on failure',
-      setUp: () => when(
-        () => auth.signInWithAuth0(any()),
-      ).thenThrow(const ApiAuthException('Invalid Auth0 token')),
-      build: build,
-      act: (b) => b.add(const AuthAuth0LoginRequested('bad')),
-      expect: () => [AuthLoading(), const AuthError('Invalid Auth0 token')],
-    );
-  });
-
   blocTest<AuthBloc, AuthState>(
     'AuthLogoutRequested clears the session and emits unauthenticated',
     setUp: () => when(() => auth.signOut()).thenAnswer((_) async {}),
@@ -136,7 +114,6 @@ void main() {
     );
     expect(const AuthLoginRequested('a', 'b').props, ['a', 'b']);
     expect(const AuthSignupRequested('a', 'b').props, ['a', 'b']);
-    expect(const AuthAuth0LoginRequested('t').props, ['t']);
     expect(AuthCheckRequested().props, isEmpty);
     expect(const AuthError('m').props, ['m']);
     expect(const AuthAuthenticated(kProfile).props, ['42']);

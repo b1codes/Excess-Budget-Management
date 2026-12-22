@@ -171,10 +171,44 @@ smoke:  ## Smoke-test a deployment, read-only: make smoke API_URL=... WEB_URL=..
 smoke-test:  ## Test the smoke test: each check must fail when what it guards breaks.
 	python3 -m unittest discover scripts/tests
 
+# --- Security -------------------------------------------------------------
+# .github/workflows/security.yml runs these. The scanners run in Docker.
+
+.PHONY: security
+security: scan-deps scan-secrets check-deploy  ## Security: every quick scan (all but DAST).
+
+.PHONY: scan-deps
+scan-deps:  ## Security: known vulnerabilities in Python and Dart packages.
+	docker run --rm -v "$(CURDIR):/src:ro" ghcr.io/google/osv-scanner:v2.8.1 \
+	  scan source -L /src/backend/uv.lock -L /src/frontend/pubspec.lock
+
+# Mounted at its own path too, so that linked worktrees can be scanned.
+GIT_COMMON    = $(shell git rev-parse --path-format=absolute --git-common-dir)
+
+.PHONY: scan-secrets
+scan-secrets:  ## Security: secrets committed anywhere in the branch's history.
+	docker run --rm -v "$(CURDIR):$(CURDIR):ro" -v "$(GIT_COMMON):$(GIT_COMMON):ro" \
+	  -w "$(CURDIR)" ghcr.io/gitleaks/gitleaks:v8.30.1 \
+	  git --no-banner --redact=100 --verbose --log-opts=HEAD "$(CURDIR)"
+
+.PHONY: check-deploy
+check-deploy:  ## Security: Django's deploy checks against example production settings.
+	cd backend && env -i PATH="$$PATH" HOME="$$HOME" \
+	  DJANGO_SECRET_KEY=$$(openssl rand -hex 48) JWT_SIGNING_KEY=$$(openssl rand -hex 48) \
+	  DJANGO_DEBUG=false DJANGO_ALLOWED_HOSTS=api.example.com DJANGO_NUM_PROXIES=1 \
+	  CORS_ALLOWED_ORIGINS=https://app.example.com \
+	  EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend \
+	  PASSWORD_RESET_URL_TEMPLATE='https://app.example.com/reset?token={token}' \
+	  uv run python manage.py check --deploy --fail-level WARNING
+
+.PHONY: dast
+dast:  ## Security: OWASP ZAP scan of a throwaway API (about 5 min, needs uv).
+	backend/tool/dast.sh
+
 # --- CI parity ------------------------------------------------------------
 
 .PHONY: ci
-ci: lint format-check openapi-check test-cov fe-check fe-test-cov wb-check tf-check iac-scan smoke-test container-smoke e2e  ## Run every CI check locally (needs `make up`).
+ci: lint format-check openapi-check test-cov fe-check fe-test-cov wb-check tf-check iac-scan smoke-test container-smoke security e2e  ## Run every CI check locally (needs `make up`).
 
 .PHONY: health
 health:  ## Hit the /health endpoint from the host.

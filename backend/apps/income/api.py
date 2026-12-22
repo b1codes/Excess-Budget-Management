@@ -1,3 +1,5 @@
+import uuid
+
 from ninja import Router
 from config.auth import JWTAuth
 from .schemas import (
@@ -66,7 +68,9 @@ def delete_source_(request, source_id: str):
 
 
 @extra_router.get("", response=list[ExtraIncomeOut], summary="List extra income")
-def list_extra_(request, account_id: str | None = None, budget_category_id: str | None = None):
+def list_extra_(
+    request, account_id: uuid.UUID | None = None, budget_category_id: uuid.UUID | None = None
+):
     return list_extra(request.auth, account_id=account_id, budget_category_id=budget_category_id)
 
 

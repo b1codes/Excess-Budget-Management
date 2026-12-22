@@ -243,17 +243,6 @@ final directories = <_widgetbook.WidgetbookNode>[
                 name: 'widgets',
                 children: [
                   _widgetbook.WidgetbookComponent(
-                    name: 'Auth0MockSheet',
-                    useCases: [
-                      _widgetbook.WidgetbookUseCase(
-                        name: 'Default',
-                        builder:
-                            _widgetbook_workspace_use_cases_features_auth_use_cases
-                                .auth0MockSheet,
-                      ),
-                    ],
-                  ),
-                  _widgetbook.WidgetbookComponent(
                     name: 'BrandingPanel',
                     useCases: [
                       _widgetbook.WidgetbookUseCase(

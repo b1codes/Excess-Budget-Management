@@ -457,18 +457,16 @@ void main() {
     setUp(() => auth = AuthService(api.client));
 
     test(
-      'sign up, sign in, Auth0 and current user',
+      'sign up, sign in and current user',
       () => conforms(
         () async {
           await auth.signUp('ada@example.com', 'correct horse');
           await auth.signIn('ada@example.com', 'correct horse');
-          await auth.signInWithAuth0('auth0-token');
           await auth.currentUser();
         },
         [
           'POST /api/v1/auth/signup',
           'POST /api/v1/auth/login',
-          'POST /api/v1/auth/auth0',
           'GET /api/v1/auth/me',
         ],
       ),

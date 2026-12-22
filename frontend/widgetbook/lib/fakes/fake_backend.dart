@@ -174,7 +174,7 @@ class _FakeStore {
 
     return switch ((method, path)) {
       // Auth & profile
-      ('POST', ['auth', 'login' || 'signup' || 'auth0']) => {
+      ('POST', ['auth', 'login' || 'signup']) => {
         'access': 'widgetbook-access',
         'refresh': 'widgetbook-refresh',
         'user': _profile,

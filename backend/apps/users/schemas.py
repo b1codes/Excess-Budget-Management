@@ -1,6 +1,18 @@
 from datetime import datetime
-from pydantic import EmailStr, Field
+from typing import Annotated
+from pydantic import AfterValidator, EmailStr, Field
 from ninja import Schema
+
+
+def _no_nul(value: str) -> str:
+    if "\x00" in value:
+        raise ValueError("must not contain null characters")
+    return value
+
+
+# Fits the profile's columns. Postgres refuses anything longer, or a NUL, with
+# an error that SQLite (in tests) doesn't raise.
+ProfileText = Annotated[str, Field(max_length=200), AfterValidator(_no_nul)]
 
 
 class SignupIn(Schema):
@@ -11,10 +23,6 @@ class SignupIn(Schema):
 class LoginIn(Schema):
     email: EmailStr
     password: str
-
-
-class Auth0LoginIn(Schema):
-    token: str
 
 
 class RefreshIn(Schema):
@@ -31,8 +39,8 @@ class UserOut(Schema):
 
 
 class MePatchIn(Schema):
-    full_name: str | None = None
-    avatar_url: str | None = None
+    full_name: ProfileText | None = None
+    avatar_url: ProfileText | None = None
     default_savings_ratio: float | None = Field(default=None, ge=0, le=1)
 
 

@@ -161,7 +161,7 @@ def test_reset_request_for_unknown_email_sends_nothing(anon_api):
 
 
 def test_reset_token_expires_after_an_hour(anon_api, user):
-    token = make_reset_token(user.id)
+    token = make_reset_token(user)
     an_hour_later = time.time() + 3601
     with patch("django.core.signing.time.time", return_value=an_hour_later):
         r = anon_api.post(
@@ -171,7 +171,7 @@ def test_reset_token_expires_after_an_hour(anon_api, user):
 
 
 def test_reset_token_for_deleted_user(anon_api, user):
-    token = make_reset_token(user.id)
+    token = make_reset_token(user)
     user.delete()
     r = anon_api.post(
         "/auth/password-reset/confirm", {"token": token, "new_password": "brand-new-pass"}
@@ -191,7 +191,7 @@ def test_reset_token_signed_for_another_purpose_is_rejected(anon_api, user):
 def test_reset_confirm_validates_new_password(anon_api, user):
     r = anon_api.post(
         "/auth/password-reset/confirm",
-        {"token": make_reset_token(user.id), "new_password": "short"},
+        {"token": make_reset_token(user), "new_password": "short"},
     )
     assert r.status_code == 422
 
@@ -199,3 +199,11 @@ def test_reset_confirm_validates_new_password(anon_api, user):
 def test_patch_me_avatar_url(api):
     body = api.patch("/auth/me", {"avatar_url": "https://example.com/me.png"}).json()
     assert body["avatar_url"] == "https://example.com/me.png"
+
+
+# Regression: these were a 500 on Postgres. Found by the DAST scan.
+@pytest.mark.parametrize("field", ["full_name", "avatar_url"])
+@pytest.mark.parametrize("value", ["x" * 201, "a\x00b"], ids=["too_long", "nul"])
+def test_patch_me_refuses_text_the_database_cannot_hold(api, field, value):
+    assert api.patch("/auth/me", {field: value}).status_code == 422
+    assert api.patch("/auth/me", {field: "x" * 200}).status_code == 200

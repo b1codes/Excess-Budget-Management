@@ -149,6 +149,24 @@ There is no deploy pipeline. The pieces are:
   ```
 - **Afterwards:** run the post-deploy smoke test (see "Testing & CI").
 
+## 🔒 Security settings
+
+With `DJANGO_DEBUG` off, the backend redirects to HTTPS, sends HSTS, marks cookies
+secure and doesn't serve `/admin/`. Before deploying, run
+`python manage.py check --deploy --fail-level WARNING` with the real environment.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DJANGO_NUM_PROXIES` | `0` | Reverse proxies of ours in front of the API. **Set it** when TLS ends at a load balancer, or every request redirects forever. It also decides which `X-Forwarded-For` entry rate limits believe. |
+| `DJANGO_SECURE_SSL` | on unless `DEBUG` | HTTPS redirect, HSTS and secure cookies. `/api/v1/health` always answers over HTTP. |
+| `DJANGO_HSTS_SECONDS`, `DJANGO_HSTS_INCLUDE_SUBDOMAINS` | a year, on | How long browsers insist on HTTPS, and whether for subdomains too. |
+| `DJANGO_ADMIN_ENABLED` | same as `DEBUG` | Serve the Django admin. |
+| `JWT_SIGNING_KEY` | `DJANGO_SECRET_KEY` | Set a separate one, 32 characters or more. |
+| `THROTTLE_*` | see `backend/.env.example` | Rate limits, such as `20/m`, `20/15m` or `off`. |
+
+A client over a limit gets a 429 with `Retry-After`, in the usual error envelope.
+Attempts are counted in a database table shared by all workers, which `migrate` creates.
+
 ## 🧪 Testing & CI
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request, on pushes
@@ -165,7 +183,20 @@ to `main`, and on demand. Each area has its own job, and each one has a matching
 | Container | Dockerfile lint, misconfiguration scan (Dockerfile + Terraform), production image smoke test | `make iac-scan smoke-test container-smoke` |
 | E2E | critical user journeys in Chrome against the full stack | `make e2e` (no `make up` needed) |
 
-`make ci` runs all of them in sequence.
+`make ci` runs all of them in sequence, along with the quick security scans.
+
+**Security scans** (`.github/workflows/security.yml`):
+
+| Job | What it checks | When | Run locally |
+| --- | --- | --- | --- |
+| Dependencies | Python and Dart lockfiles against [OSV](https://osv.dev) | PR, main, nightly | `make scan-deps` |
+| Secrets | the whole git history, with gitleaks | PR, main, nightly | `make scan-secrets` |
+| Settings | `manage.py check --deploy` with example production settings | PR, main, nightly | `make check-deploy` |
+| DAST | OWASP ZAP attacks a throwaway API, signed in; fails on any 5xx | nightly, on demand | `make dast` |
+
+Static analysis is ruff's `S` (bandit) rules, in the lint job. To accept a finding,
+record it with its reason: `.gitleaksignore`, `backend/tool/zap-rules.tsv`,
+an `osv-scanner.toml`, or `# noqa: S...`. Revoke a real secret rather than ignoring it.
 
 **Coverage gates.** Both gates start just below the current baseline and only go up:
 
@@ -191,8 +222,6 @@ it's stale. Both sides are tested against it:
   is run against `ContractServer`, which rejects undocumented paths, methods and
   query parameters, and request bodies that break their schema. Decimal fields
   must be sent as strings ("12.50"), not JSON numbers.
-- Auth0: `apps/users/tests/test_auth0_provider_contract.py` verifies login
-  against Auth0's JWKS format and token claims.
 
 If a frontend contract test fails after an API change, update the client (and
 any fixtures) to the new shape. Don't loosen the checker.
