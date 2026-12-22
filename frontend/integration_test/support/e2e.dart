@@ -166,10 +166,23 @@ extension E2eTester on WidgetTester {
     await pump(const Duration(milliseconds: 300));
   }
 
+  /// Scrolls the list around [finder] until it can be tapped, if it can't be.
+  ///
+  /// Not [ensureVisible]: that scrolls everything around it, needed or not. A
+  /// TabBarView scrolls too, so "revealing" a button on the right of a tab
+  /// that was in plain sight switched to the next tab.
+  Future<void> scrollTo(Finder finder) async {
+    if (finder.hitTestable().evaluate().isNotEmpty) return;
+    final target = element(finder);
+    await Scrollable.maybeOf(
+      target,
+    )?.position.ensureVisible(target.renderObject!);
+  }
+
   /// Waits for [finder], scrolls it into view and taps it.
   Future<void> tapOn(Finder finder) async {
     await waitFor(finder);
-    await ensureVisible(finder.first);
+    await scrollTo(finder.first);
     await pump(const Duration(milliseconds: 200));
     await tap(finder.first);
     await pump(const Duration(milliseconds: 300));
@@ -191,7 +204,7 @@ extension E2eTester on WidgetTester {
       matching: find.byType(TextField),
     );
     await waitFor(field.at(index));
-    await ensureVisible(field.at(index));
+    await scrollTo(field.at(index));
     await enterText(field.at(index), text);
     await pump(const Duration(milliseconds: 100));
   }
@@ -204,7 +217,7 @@ extension E2eTester on WidgetTester {
       matching: find.byWidgetPredicate((w) => w is DropdownButtonFormField),
     );
     await waitFor(dropdown.at(index));
-    await ensureVisible(dropdown.at(index));
+    await scrollTo(dropdown.at(index));
     await tap(dropdown.at(index));
     await pump(const Duration(milliseconds: 500));
     // The open menu draws its own copy of each item, on top of the button.
