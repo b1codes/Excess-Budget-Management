@@ -244,7 +244,7 @@ jobs:
           if-no-files-found: ignore
 
   infra:
-    name: Infra · terraform fmt + validate
+    name: Infra · terraform fmt, validate, tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -265,3 +265,30 @@ jobs:
 
       - name: terraform validate
         run: terraform validate
+
+      # infra/tests/ mocks the AWS provider, so there are no credentials here.
+      - name: terraform test
+        run: terraform test
+
+  container:
+    name: Container · lint, scan, build, smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: frontend/.fvmrc
+          cache: true
+
+      - name: Lint the Dockerfile, scan it and the Terraform
+        run: make iac-scan
+
+      - name: Every smoke check can fail
+        run: make smoke-test
+
+      # Runs the image like production (gunicorn, Postgres, the Firestore
+      # emulator) and scripts/smoke.py against it and a release web build.
+      - name: Smoke-test the production image
+        run: make container-smoke FLUTTER=flutter

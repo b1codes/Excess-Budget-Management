@@ -16,7 +16,7 @@ The core engine of the app uses the **Gemini API** to suggest how to distribute 
 
 ### 📊 Subgoal Tracking & Aggregation (Phase 3)
 Break down large, categorical goals (e.g., "Vacation" or "Tech Upgrade") into specific, actionable line items (subgoals).
-- **Automatic Rollups:** Parent goals automatically aggregate the `target_amount` and `current_amount` of all nested subgoals via Django signals.
+- **Automatic Rollups:** Parent goals automatically aggregate the `target_amount` and `current_amount` of all nested subgoals in the service layer.
 - **Granular Progress:** Track individual items (like "Flights" or "New Keyboard") within a unified master progress bar.
 
 ### 🛡️ Secure & Private
@@ -40,7 +40,8 @@ A beautiful Material 3 interface built with Flutter, featuring:
 
 ### Backend (Django + Django Ninja)
 - **Framework:** [Django 5.x](https://www.djangoproject.com/) with [Django Ninja](https://django-ninja.dev/) for typed, OpenAPI-documented endpoints.
-- **Database:** PostgreSQL 16 (Dockerized for local dev).
+- **Domain data:** [Cloud Firestore](https://firebase.google.com/docs/firestore) (accounts, income, budget, goals, expenses, allocations, suggestions), reached only through the API. Locally: the Firestore emulator.
+- **Users & auth:** PostgreSQL 16 (Dockerized for local dev). It holds nothing else.
 - **Auth:** JWT access + refresh via [`django-ninja-jwt`](https://pypi.org/project/django-ninja-jwt/).
 - **AI:** Gemini API consumed server-side from `apps/suggestions` (key never leaves the backend).
 - **Tooling:** `uv`, `pytest-django`, `factory-boy`, `ruff`.
@@ -63,9 +64,11 @@ A beautiful Material 3 interface built with Flutter, featuring:
 │   ├── apps/               # users, accounts, income, budget, goals, expenses,
 │   │                       #   allocations, suggestions, dashboard, common
 │   ├── config/             # Django settings, urls, NinjaAPI, JWTAuth
-│   ├── docker-compose.yml  # Postgres + web service for local dev
-│   └── Dockerfile
-├── infra/                  # Terraform configuration for AWS (S3, CloudFront)
+│   ├── docker-compose.yml  # Postgres, Firestore emulator + web service for local dev
+│   ├── firestore.*         # Firestore security rules and composite indexes
+│   └── Dockerfile          # `dev` stage for compose, `prod` (default) to deploy
+├── infra/                  # Terraform configuration for AWS (S3, CloudFront), with tests
+├── scripts/                # Smoke tests: production image and post-deploy
 └── docs/                   # Phase specifications and implementation plans
 ```
 
@@ -75,7 +78,7 @@ A beautiful Material 3 interface built with Flutter, featuring:
 
 ### Prerequisites
 - [Flutter SDK](https://docs.flutter.dev/get-started/install) (^3.11.0)
-- [Docker](https://www.docker.com/) + Docker Compose (for the local Postgres + Django stack)
+- [Docker](https://www.docker.com/) + Docker Compose (for the local Postgres + Firestore emulator + Django stack)
 - [`uv`](https://docs.astral.sh/uv/) (for running Django commands outside Docker, if preferred)
 - [Terraform](https://www.terraform.io/downloads) (for infrastructure deployment)
 
@@ -84,7 +87,7 @@ A beautiful Material 3 interface built with Flutter, featuring:
 cd backend
 cp .env.example .env
 # Set DJANGO_SECRET_KEY, JWT_SIGNING_KEY (random strings), and GEMINI_API_KEY in .env.
-docker compose up -d --build           # starts Postgres + Django at http://localhost:8000
+docker compose up -d --build           # Postgres, Firestore emulator, Django at http://localhost:8000
 curl http://localhost:8000/api/v1/health
 ```
 
@@ -114,6 +117,38 @@ the emulator runs fully offline against the dummy project ID in `.env.example`.
 
 Run `make logs-firestore` to tail the emulator's logs.
 
+### Rules and indexes
+
+`backend/firestore.rules` denies every direct client request, signed in or not.
+The API uses the server SDK, which bypasses rules. `backend/firestore.indexes.json`
+lists the composite indexes that the API's queries need. Nothing deploys either
+file automatically. After changing one (and once for a new database):
+
+```bash
+cd backend && firebase deploy --only firestore --project <gcp-project-id>
+```
+
+Deploy new indexes, and wait until they finish building, before the code that
+needs them: until then its queries fail.
+
+## Deploying
+
+There is no deploy pipeline. The pieces are:
+
+- **API:** `docker build backend` builds the production image: gunicorn on port 8000,
+  not root, configured only through the environment (`backend/.env.example`). Run
+  `python manage.py migrate` in it before each new version starts.
+- **Web app:** build it, then upload `frontend/build/web` to the bucket
+  (`terraform output s3_bucket_name`) and invalidate the CloudFront distribution.
+  Budget categories choose icons at runtime, so without `--no-tree-shake-icons`
+  the build fails:
+
+  ```bash
+  flutter build web --release --no-tree-shake-icons \
+    --dart-define=API_BASE_URL=https://api.example.com/api/v1
+  ```
+- **Afterwards:** run the post-deploy smoke test (see "Testing & CI").
+
 ## 🧪 Testing & CI
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request, on pushes
@@ -126,7 +161,8 @@ to `main`, and on demand. Each area has its own job, and each one has a matching
 | Backend · tests + coverage | pytest against the Firestore emulator, coverage gate | `make test-cov` (after `make up`) |
 | Frontend | `dart format`, `flutter analyze`, tests, coverage gate | `make fe-check fe-test-cov` |
 | Widgetbook | generated catalog is current, format, analyze, use-case smoke tests | `make wb-check` |
-| Infra | `terraform fmt -check` + `terraform validate` (no AWS credentials) | `make tf-check` |
+| Infra | `terraform fmt -check`, `validate` and `test` with AWS mocked (no credentials) | `make tf-check` |
+| Container | Dockerfile lint, misconfiguration scan (Dockerfile + Terraform), production image smoke test | `make iac-scan smoke-test container-smoke` |
 | E2E | critical user journeys in Chrome against the full stack | `make e2e` (no `make up` needed) |
 
 `make ci` runs all of them in sequence.
@@ -160,6 +196,31 @@ it's stale. Both sides are tested against it:
 
 If a frontend contract test fails after an API change, update the client (and
 any fixtures) to the new shape. Don't loosen the checker.
+
+**Firestore indexes.** Production refuses a query whose composite index is missing;
+the emulator doesn't. So `conftest.py` checks every query that any backend test makes
+against `firestore.indexes.json` and raises production's error. If a test fails with
+"The query requires an index", add the index it names. See
+`apps/common/tests/firestore_indexes.py`.
+
+**Infrastructure and deployment.**
+
+- `infra/tests/` checks the planned S3 + CloudFront stack: private bucket, readable
+  only by this distribution, HTTPS, and deep links. It needs Terraform 1.7+.
+- `make iac-scan` runs hadolint and Trivy. Findings we accept are listed in
+  `infra/.trivyignore.yaml`, each with its reason.
+- `make container-smoke` builds the production image and runs it with Postgres and the
+  Firestore emulator. It checks that the image holds no secrets or dev tools, isn't
+  root, and refuses to start without `DJANGO_SECRET_KEY`, then runs the smoke test
+  below against it and a release web build.
+- `scripts/smoke.py` checks a running deployment. It is read-only unless you pass
+  `--write-journey`, which signs up a throwaway user that the API can't delete:
+
+  ```bash
+  make smoke API_URL=https://api.example.com/api/v1 WEB_URL=https://app.example.com
+  ```
+
+  The same check runs from GitHub: Actions > Post-deploy smoke > Run workflow.
 
 **Frontend test helpers** live in `frontend/test/helpers/`:
 
