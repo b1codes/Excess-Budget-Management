@@ -30,7 +30,9 @@ services:
       retries: 10
 
   web:
-    build: .
+    build:
+      context: .
+      target: dev
     env_file: .env
     environment:
       DATABASE_URL: postgres://postgres:postgres@db:5432/excess
