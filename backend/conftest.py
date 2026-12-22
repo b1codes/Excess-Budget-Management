@@ -40,6 +40,16 @@ def _wipe_firestore():
     yield
 
 
+@pytest.fixture(autouse=True)
+def firestore_indexes():
+    """Fail any query that needs an index missing from firestore.indexes.json,
+    as production does and the emulator doesn't."""
+    from apps.common.tests.firestore_indexes import enforce_indexes
+
+    with enforce_indexes() as needed:
+        yield needed
+
+
 @pytest.fixture
 def user(db):
     return User.objects.create_user(email="alice@example.com", password="alicepass!")
