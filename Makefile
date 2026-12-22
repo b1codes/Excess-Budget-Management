@@ -151,10 +151,30 @@ tf-check:  ## Terraform: fmt, validate, and tests with AWS mocked (no creds need
 	cd infra && $(TERRAFORM) validate
 	cd infra && $(TERRAFORM) test
 
+.PHONY: iac-scan
+iac-scan:  ## Lint the Dockerfile; scan it and the Terraform for misconfigurations.
+	docker run --rm -i hadolint/hadolint:v2.17.0-alpine hadolint --failure-threshold info - < backend/Dockerfile
+	for dir in infra backend; do \
+	  docker run --rm -v "$(CURDIR):/src:ro" -w /src aquasec/trivy:0.77.0 config --quiet \
+	    --skip-check-update --ignorefile infra/.trivyignore.yaml --exit-code 1 $$dir || exit 1; \
+	done
+
+.PHONY: container-smoke
+container-smoke:  ## Build the production image and test it with the web build (SKIP_WEB=1: API only).
+	FLUTTER="$(FLUTTER)" scripts/container-smoke.sh
+
+.PHONY: smoke
+smoke:  ## Smoke-test a deployment, read-only: make smoke API_URL=... WEB_URL=...
+	python3 scripts/smoke.py $(if $(API_URL),--api-url "$(API_URL)") $(if $(WEB_URL),--web-url "$(WEB_URL)") $(ARGS)
+
+.PHONY: smoke-test
+smoke-test:  ## Test the smoke test: each check must fail when what it guards breaks.
+	python3 -m unittest discover scripts/tests
+
 # --- CI parity ------------------------------------------------------------
 
 .PHONY: ci
-ci: lint format-check openapi-check test-cov fe-check fe-test-cov wb-check tf-check e2e  ## Run every CI check locally (needs `make up`).
+ci: lint format-check openapi-check test-cov fe-check fe-test-cov wb-check tf-check iac-scan smoke-test container-smoke e2e  ## Run every CI check locally (needs `make up`).
 
 .PHONY: health
 health:  ## Hit the /health endpoint from the host.
