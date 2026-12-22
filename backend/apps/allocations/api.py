@@ -1,3 +1,5 @@
+import uuid
+
 from ninja import Router
 from config.auth import JWTAuth
 from .schemas import AllocationIn, AllocationPatch, AllocationOut, AllocationSummaryOut
@@ -21,7 +23,7 @@ def summary(request, days: int = 30):
 
 
 @router.get("", response=list[AllocationOut], summary="List allocations")
-def list_(request, goal_id: str | None = None):
+def list_(request, goal_id: uuid.UUID | None = None):
     return list_allocations(request.auth, goal_id=goal_id)
 
 

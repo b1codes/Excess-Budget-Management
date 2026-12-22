@@ -160,6 +160,20 @@ def test_filtering_by_another_users_id_reveals_nothing(
     assert len(other_api.get(path, {param: own[param]}).json()) >= 1
 
 
+# Regression: ids Firestore can't hold were passed to it anyway, and its error
+# became a 500. Found by the DAST scan.
+@pytest.mark.parametrize("bad", ["x" * 2000, "__reserved__", "not-a-uuid"], ids=lambda v: v[:12])
+@pytest.mark.parametrize("method,path,param", QUERY_IDS)
+def test_malformed_filter_is_a_validation_error(api, method, path, param, bad):
+    assert api.get(path, {param: bad}).status_code == 422
+
+
+@pytest.mark.parametrize("bad", ["x" * 2000, "__reserved__"], ids=lambda v: v[:12])
+@pytest.mark.parametrize("path", ["/accounts", "/budget/categories", "/goals", "/expenses"])
+def test_malformed_id_in_the_path_is_not_found(api, path, bad):
+    assert api.get(f"{path}/{bad}").status_code == 404
+
+
 # --- Mass assignment ------------------------------------------------------------
 
 
