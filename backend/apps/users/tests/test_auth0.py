@@ -1,19 +1,28 @@
 import pytest
 import jwt
-from django.conf import settings
 from django.test import Client
 from apps.users.models import User, Profile
 
 
+@pytest.fixture(autouse=True)
+def _mock_tokens(settings):
+    """The local-development path: tokens as the app's mock sheet makes them.
+    Real verification is covered by test_auth0_verification.py."""
+    settings.DEBUG = True
+    settings.AUTH0_ALLOW_MOCK_TOKENS = True
+
+
+def _mock_token(**claims) -> str:
+    return jwt.encode({"email_verified": True, **claims}, None, algorithm="none")
+
+
 @pytest.mark.django_db
 def test_auth0_login_creates_new_user_and_returns_tokens():
-    # Generate a mock Auth0 token signed with HS256 using SECRET_KEY
-    token_payload = {
-        "email": "new-auth0-user@example.com",
-        "name": "Auth0 User",
-        "picture": "https://example.com/avatar.png",
-    }
-    mock_token = jwt.encode(token_payload, settings.SECRET_KEY, algorithm="HS256")
+    mock_token = _mock_token(
+        email="new-auth0-user@example.com",
+        name="Auth0 User",
+        picture="https://example.com/avatar.png",
+    )
 
     client = Client()
     r = client.post(
@@ -41,13 +50,11 @@ def test_auth0_login_logs_in_existing_user(user):
     profile.avatar_url = ""
     profile.save()
 
-    # Generate a mock Auth0 token for the existing user's email
-    token_payload = {
-        "email": user.email,
-        "name": "Existing User Updated Name",
-        "picture": "https://example.com/updated-avatar.png",
-    }
-    mock_token = jwt.encode(token_payload, settings.SECRET_KEY, algorithm="HS256")
+    mock_token = _mock_token(
+        email=user.email,
+        name="Existing User Updated Name",
+        picture="https://example.com/updated-avatar.png",
+    )
 
     client = Client()
     r = client.post(

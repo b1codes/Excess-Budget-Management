@@ -132,7 +132,10 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 # Auth0 settings
 AUTH0_DOMAIN = os.environ.get("AUTH0_DOMAIN", "")
 AUTH0_AUDIENCE = os.environ.get("AUTH0_AUDIENCE", "")
-
+# Local development only: accept the unsigned tokens made by the app's mock
+# sign-in sheet (--dart-define=AUTH0_MOCK=true). Anyone could then log in as
+# anyone, so it's ignored unless DEBUG is on, and a system check rejects it.
+AUTH0_ALLOW_MOCK_TOKENS = os.environ.get("AUTH0_ALLOW_MOCK_TOKENS", "false").lower() == "true"
 
 # CORS (django-cors-headers). The web build is served from its own origin
 # (S3 + CloudFront, or `flutter run -d chrome` locally), so every API call is

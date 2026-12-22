@@ -4,10 +4,9 @@ With AUTH0_DOMAIN set and DEBUG off (production), tokens must be RS256 and
 verified against the tenant's JWKS, audience and issuer. The JWKS fetch is
 mocked with a locally generated key pair.
 
-The dev-mode fallback (no AUTH0_DOMAIN, or DEBUG on) skips signature checks.
-That's tracked by the Security subtask (CU-86bd3g3df). The strict xfails at
-the bottom record it and will fail loudly once it's fixed, so the markers get
-removed.
+There is no fallback: without AUTH0_DOMAIN every token is refused. The one
+exception, unsigned mock tokens for local development, needs both DEBUG and
+AUTH0_ALLOW_MOCK_TOKENS.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -35,6 +34,7 @@ def _claims(**overrides):
     now = datetime.now(timezone.utc)
     claims = {
         "email": "auth0-user@example.com",
+        "email_verified": True,
         "name": "Auth0 User",
         "picture": "https://example.com/p.png",
         "aud": AUDIENCE,
@@ -140,23 +140,133 @@ def test_new_auth0_user_cannot_use_password_login(production_auth0, anon_api):
     assert r.status_code in (401, 422)
 
 
-# --- Known gaps (Security subtask CU-86bd3g3df) --------------------------------------
+# --- Fails closed --------------------------------------------------------------------
+
+# Regression (CU-86bd3g3df): with AUTH0_DOMAIN unset or DEBUG on, tokens signed
+# with SECRET_KEY, and then any unsigned token, were accepted.
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="CU-86bd3g3df: with AUTH0_DOMAIN unset, signature verification is skipped",
-)
+def _unsigned(**claims) -> str:
+    return jwt.encode(claims, None, algorithm="none")
+
+
 @override_settings(AUTH0_DOMAIN="", DEBUG=False)
 def test_unsigned_token_is_rejected_even_without_auth0_domain(anon_api, user):
     forged = jwt.encode({"email": user.email}, None, algorithm="none")
     assert _login(anon_api, forged).status_code == 401
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="CU-86bd3g3df: email_verified isn't checked before matching an existing account",
+@pytest.mark.parametrize("debug", [False, True])
+@pytest.mark.parametrize(
+    "configured", [{"AUTH0_DOMAIN": ""}, {"AUTH0_AUDIENCE": ""}, {}], ids=["domain", "aud", "both"]
 )
+@pytest.mark.parametrize("kind", ["unsigned", "hs256_with_secret_key"])
+def test_forged_tokens_are_rejected_in_every_configuration(
+    production_auth0, anon_api, user, debug, configured, kind
+):
+    claims = _claims(email=user.email)
+    token = (
+        _unsigned(**claims)
+        if kind == "unsigned"
+        else jwt.encode(claims, settings.SECRET_KEY, algorithm="HS256")
+    )
+    with override_settings(DEBUG=debug, **configured):
+        assert _login(anon_api, token).status_code == 401
+
+
+def test_genuine_token_is_still_verified_when_debugging(production_auth0, anon_api):
+    with override_settings(DEBUG=True):
+        assert _login(anon_api, _rs256()).status_code == 200
+        assert _login(anon_api, _rs256(key=_OTHER_KEY)).status_code == 401
+
+
+def test_token_without_expiry_is_rejected(production_auth0, anon_api):
+    assert _login(anon_api, _rs256(exp=None)).status_code == 401
+
+
+def test_rejection_does_not_say_why(production_auth0, anon_api):
+    messages = {
+        _login(anon_api, t).json()["error"]["message"]
+        for t in (_rs256(key=_OTHER_KEY), _rs256(aud="https://other.example.com"), "garbage")
+    }
+    assert messages == {"Invalid Auth0 token."}
+
+
+def test_unreachable_auth0_is_an_upstream_error(production_auth0, anon_api):
+    class _Down:
+        def __init__(self, url):
+            pass
+
+        def get_signing_key_from_jwt(self, token):
+            raise jwt.PyJWKClientConnectionError("connection refused to 10.0.0.1")
+
+    with patch("jwt.PyJWKClient", _Down):
+        r = _login(anon_api, _rs256())
+    assert r.status_code == 502
+    assert "10.0.0.1" not in r.content.decode()
+
+
+# --- Mock tokens (local development) --------------------------------------------------
+
+
+def _mock_claims(**extra):
+    return {"email": "mock@example.com", "email_verified": True, "name": "Mock", **extra}
+
+
+@override_settings(AUTH0_ALLOW_MOCK_TOKENS=True, DEBUG=True)
+def test_mock_token_logs_in_when_opted_in(anon_api):
+    r = _login(anon_api, _unsigned(**_mock_claims()))
+    assert r.status_code == 200, r.content
+    assert r.json()["user"]["email"] == "mock@example.com"
+
+
+@pytest.mark.parametrize("debug,allowed", [(False, True), (True, False), (False, False)])
+def test_mock_token_needs_both_debug_and_the_opt_in(anon_api, debug, allowed):
+    with override_settings(AUTH0_ALLOW_MOCK_TOKENS=allowed, DEBUG=debug):
+        assert _login(anon_api, _unsigned(**_mock_claims())).status_code == 401
+    assert not User.objects.filter(email="mock@example.com").exists()
+
+
+def test_mock_mode_does_not_loosen_signed_tokens(production_auth0, anon_api):
+    with override_settings(AUTH0_ALLOW_MOCK_TOKENS=True, DEBUG=True):
+        assert _login(anon_api, _rs256(key=_OTHER_KEY)).status_code == 401
+        hs256 = jwt.encode(_claims(), settings.SECRET_KEY, algorithm="HS256")
+        assert _login(anon_api, hs256).status_code == 401
+
+
+# --- Matching an identity to an account -----------------------------------------------
+
+
 def test_unverified_email_cannot_take_over_an_existing_account(production_auth0, anon_api, user):
     r = _login(anon_api, _rs256(email=user.email, email_verified=False))
     assert r.status_code == 401
+
+
+@pytest.mark.parametrize("claim", [None, False, "true", 1], ids=str)
+def test_only_a_true_email_verified_claim_counts(production_auth0, anon_api, user, claim):
+    for email in (user.email, "brand-new@example.com"):
+        r = _login(anon_api, _rs256(email=email, email_verified=claim))
+        assert r.status_code == 401
+        assert "Verify your email" in r.json()["error"]["message"]
+    assert not User.objects.filter(email="brand-new@example.com").exists()
+
+
+def test_inactive_user_cannot_log_in(production_auth0, anon_api, user):
+    # Regression: a deactivated user was issued fresh tokens.
+    user.is_active = False
+    user.save(update_fields=["is_active"])
+    assert _login(anon_api, _rs256(email=user.email)).status_code == 401
+
+
+def test_email_matches_an_account_whatever_its_case(production_auth0, anon_api):
+    # Regression: Auth0 lowercases emails, so "Carol@" got a second, empty account.
+    carol = User.objects.create_user(email="Carol@example.com", password="carolpass!")
+    r = _login(anon_api, _rs256(email="carol@example.com"))
+    assert r.json()["user"]["id"] == str(carol.id)
+
+
+def test_exact_email_wins_over_a_case_variant(production_auth0, anon_api):
+    User.objects.create_user(email="Carol@example.com", password="carolpass!")
+    exact = User.objects.create_user(email="carol@example.com", password="carolpass!")
+    r = _login(anon_api, _rs256(email="carol@example.com"))
+    assert r.json()["user"]["id"] == str(exact.id)

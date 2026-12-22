@@ -142,10 +142,13 @@ def login(anon_api, token):
     return anon_api.post("/auth/auth0", {"token": token})
 
 
-# An access token with the user's email added under the standard claim name
-# (e.g. by an Auth0 post-login Action). This is the shape the backend can use.
+# An access token with the user's email and email_verified added under the
+# standard claim names (e.g. by an Auth0 post-login Action). This is the shape
+# the backend can use.
 def email_access_token(**extra) -> dict:
-    return access_token_claims(email="ada@example.com", name="Ada Lovelace", **extra)
+    return access_token_claims(
+        email="ada@example.com", email_verified=True, name="Ada Lovelace", **extra
+    )
 
 
 def test_access_token_with_email_logs_in(auth0_tenant, anon_api):
@@ -206,8 +209,8 @@ def test_id_token_is_rejected_because_its_audience_is_the_client_id(auth0_tenant
     strict=True,
     reason=(
         "CU-86bd3g3df: a default Auth0 access token has no email claim, so it can't "
-        "log in. Needs an Auth0 Action that adds email to access tokens, or a "
-        "/userinfo lookup on the backend."
+        "log in. Needs an Auth0 Action that adds email and email_verified to "
+        "access tokens, or a /userinfo lookup on the backend."
     ),
 )
 def test_default_access_token_logs_in(auth0_tenant, anon_api):
