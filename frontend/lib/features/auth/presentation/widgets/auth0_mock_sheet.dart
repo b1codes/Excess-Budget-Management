@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../../../core/constants.dart';
-import '../../../../core/widgets/semantics_extensions.dart';
 
 class Auth0MockSheet extends StatefulWidget {
   final Function(String token) onLogin;
@@ -167,7 +166,7 @@ class _Auth0MockSheetState extends State<Auth0MockSheet> {
                   fontWeight: FontWeight.bold,
                 ),
                 textAlign: TextAlign.center,
-              ).asHeading(),
+              ),
               const SizedBox(height: 8),
               Text(
                 'A single secure login for all your financial apps.',
