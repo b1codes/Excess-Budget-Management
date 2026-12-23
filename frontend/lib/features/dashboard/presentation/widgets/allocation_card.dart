@@ -43,7 +43,8 @@ class _AllocationCardState extends State<AllocationCard> {
             amount: widget.allocation.amount,
             onConfirm: (distribution) {
               if (!context.popOnce()) return;
-              setState(() => _accepted = true);
+              // A refresh can have replaced this card in the meantime.
+              if (mounted) setState(() => _accepted = true);
               context.read<DashboardBloc>().add(
                 AcceptSuggestionRequested(
                   widget.allocation,
