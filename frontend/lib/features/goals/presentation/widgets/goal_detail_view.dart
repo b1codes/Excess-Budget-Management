@@ -287,6 +287,7 @@ class _GoalDetailViewState extends State<GoalDetailView> {
   ) async {
     // The goal can be closed under its dialog. Save what was confirmed anyway.
     if (mounted) setState(() => _isLoading = true);
+    var saved = 0.0;
     try {
       // The backend rolls each allocation into the goal (and the subgoal,
       // when sub_goal_id is set), so allocations are the only write needed.
@@ -299,6 +300,7 @@ class _GoalDetailViewState extends State<GoalDetailView> {
             entry.value,
             subGoalId: entry.key,
           );
+          saved += entry.value;
         }
       } else {
         await _goalRepository.insertAllocation(_currentGoal.id, totalAmount);
@@ -315,9 +317,16 @@ class _GoalDetailViewState extends State<GoalDetailView> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Error funding goal: $e')));
+      // Some subgoals may have their share already. Say so and show it, or the
+      // user funds them again with the rest.
+      final partly = saved > 0
+          ? 'Only \$${saved.toStringAsFixed(2)} of '
+                '\$${totalAmount.toStringAsFixed(2)} was added. '
+          : '';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${partly}Error funding goal: $e')),
+      );
+      if (saved > 0) await _refreshGoal();
     }
   }
 

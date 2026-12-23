@@ -102,6 +102,7 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
     });
 
     on<ClearAccounts>((event, emit) {
+      _generation++;
       _stopPolling();
       emit(AccountInitial());
     });
@@ -113,35 +114,47 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
     });
 
     on<_HandleAccountError>((event, emit) {
+      if (state is AccountInitial) return;
       emit(AccountError(event.message));
     });
 
-    on<AddAccount>((event, emit) async {
-      try {
-        await repository.addAccount(event.name, event.balance);
-        emit(AccountLoaded(await repository.getAccounts()));
-      } catch (e) {
-        emit(AccountError(e.toString()));
-      }
-    });
+    on<AddAccount>(
+      (event, emit) =>
+          _save(emit, () => repository.addAccount(event.name, event.balance)),
+    );
 
-    on<UpdateAccount>((event, emit) async {
-      try {
-        await repository.updateAccount(event.id, event.name, event.balance);
-        emit(AccountLoaded(await repository.getAccounts()));
-      } catch (e) {
-        emit(AccountError(e.toString()));
-      }
-    });
+    on<UpdateAccount>(
+      (event, emit) => _save(
+        emit,
+        () => repository.updateAccount(event.id, event.name, event.balance),
+      ),
+    );
 
-    on<DeleteAccount>((event, emit) async {
-      try {
-        await repository.deleteAccount(event.id);
-        emit(AccountLoaded(await repository.getAccounts()));
-      } catch (e) {
-        emit(AccountError(e.toString()));
-      }
-    });
+    on<DeleteAccount>(
+      (event, emit) => _save(emit, () => repository.deleteAccount(event.id)),
+    );
+  }
+
+  /// Bumped by [ClearAccounts]. A write that started before it (for the previous
+  /// user) checks it and drops its result.
+  int _generation = 0;
+
+  /// Runs [write], then shows the list as it is afterwards.
+  Future<void> _save(
+    Emitter<AccountState> emit,
+    Future<void> Function() write,
+  ) async {
+    final generation = _generation;
+    try {
+      await write();
+      if (generation != _generation) return;
+      final accounts = await repository.getAccounts();
+      if (generation != _generation) return;
+      emit(AccountLoaded(accounts));
+    } catch (e) {
+      if (generation != _generation) return;
+      emit(AccountError(e.toString()));
+    }
   }
 
   /// Stops the current poll without waiting for it.

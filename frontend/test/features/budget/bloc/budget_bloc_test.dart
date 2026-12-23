@@ -116,6 +116,36 @@ void main() {
         BudgetLoaded(tCategories),
       ],
     );
+
+    // Regression: a change still being saved at sign-out put the previous
+    // user's list (or an error) back afterwards.
+    for (final failing in [false, true]) {
+      test(
+        'drops the ${failing ? 'failed' : 'finished'} refetch of an earlier change',
+        () async {
+          final pending = Completer<List<BudgetCategory>>();
+          when(
+            () => repository.deleteBudgetCategory(any()),
+          ).thenAnswer((_) async {});
+          when(
+            () => repository.getBudgetCategories(),
+          ).thenAnswer((_) => pending.future);
+
+          bloc.add(const DeleteBudgetCategory('1'));
+          await pumpEventQueue();
+          bloc.add(ClearBudgets());
+          await pumpEventQueue();
+          if (failing) {
+            pending.completeError(Exception('x'));
+          } else {
+            pending.complete(tCategories);
+          }
+          await pumpEventQueue();
+
+          expect(bloc.state, BudgetInitial());
+        },
+      );
+    }
   });
 
   late Completer<List<BudgetCategory>> failing;

@@ -266,6 +266,54 @@ void main() {
     expect(find.textContaining('Error funding goal'), findsOneWidget);
   });
 
+  // Regression: it only said "Error funding goal", over the old figures, so the
+  // user funded every subgoal again, including those that had their share.
+  testWidgets('a funding that fails half way says what was added', (
+    tester,
+  ) async {
+    Map<String, dynamic> goal(String tyres) => goalJson(
+      subGoals: [
+        subGoalJson(
+          id: 'sub-1',
+          name: 'Tyres',
+          targetAmount: '100.00',
+          currentAmount: tyres,
+        ),
+        subGoalJson(
+          id: 'sub-2',
+          name: 'Brakes',
+          targetAmount: '200.00',
+          currentAmount: '0.00',
+        ),
+      ],
+    );
+    await pump(tester, goal: goal('60.00'));
+
+    await tester.tap(find.text('Fund Goal'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '100');
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    // $40 to finish the tyres, and the other $60 to the brakes.
+    await tester.tap(find.text('Quick Fill'));
+    await tester.pumpAndSettle();
+    api.enqueue(201, allocationJson());
+    api.enqueue(500, {'detail': 'down'});
+    api.route('GET /goals', [goal('100.00')]);
+    final loads = api.calls('GET /goals').length;
+    await tester.tap(find.text('Confirm Distribution'));
+    await tester.pumpAndSettle();
+
+    expect(api.calls('POST /allocations'), hasLength(2));
+    expect(
+      find.textContaining(
+        r'Only $40.00 of $100.00 was added. Error funding goal',
+      ),
+      findsOneWidget,
+    );
+    expect(api.calls('GET /goals'), hasLength(loads + 1));
+  });
+
   testWidgets('switching goals reloads the new one', (tester) async {
     api.route('GET /goals', [goalJson(), goalJson(id: 'goal-2', name: 'Car')]);
     final host = GlobalKey<_HostState>();

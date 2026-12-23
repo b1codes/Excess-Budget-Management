@@ -160,6 +160,34 @@ void main() {
         AccountLoaded(tAccounts),
       ],
     );
+
+    // Regression: a change still being saved at sign-out put the previous
+    // user's list (or an error) back afterwards.
+    for (final failing in [false, true]) {
+      test(
+        'drops the ${failing ? 'failed' : 'finished'} refetch of an earlier change',
+        () async {
+          final pending = Completer<List<Account>>();
+          when(() => repository.deleteAccount(any())).thenAnswer((_) async {});
+          when(
+            () => repository.getAccounts(),
+          ).thenAnswer((_) => pending.future);
+
+          bloc.add(const DeleteAccount('1'));
+          await pumpEventQueue();
+          bloc.add(ClearAccounts());
+          await pumpEventQueue();
+          if (failing) {
+            pending.completeError(Exception('x'));
+          } else {
+            pending.complete(tAccounts);
+          }
+          await pumpEventQueue();
+
+          expect(bloc.state, AccountInitial());
+        },
+      );
+    }
   });
 
   late Completer<List<Account>> failing;

@@ -216,6 +216,27 @@ void main() {
     );
 
     blocTest<DashboardBloc, DashboardState>(
+      'says what was added when a split fails half way',
+      setUp: () => when(
+        () => goals.insertAllocation('goal-1', 100, subGoalId: 'sub-2'),
+      ).thenThrow(const ApiServerException('Server error')),
+      build: build,
+      act: (bloc) => bloc.add(
+        AcceptSuggestionRequested(
+          suggestion(),
+          subGoalDistribution: {'sub-1': 200, 'sub-2': 100},
+        ),
+      ),
+      expect: () => [
+        isA<DashboardError>().having(
+          (state) => state.message,
+          'message',
+          r'Only $200.00 of $300.00 was added. Server error',
+        ),
+      ],
+    );
+
+    blocTest<DashboardBloc, DashboardState>(
       'treats an empty split like no split',
       build: build,
       act: (bloc) => bloc.add(
@@ -427,5 +448,57 @@ void main() {
         await bloc.close();
       },
     );
+
+    // Regression: signing out while waiting for suggestions showed them (or
+    // the error) to the next user to sign in.
+    test('${failing ? 'failed' : 'finished'} suggestions requested before a '
+        'reset are dropped', () async {
+      final pending = Completer<SuggestionResult>();
+      when(
+        () =>
+            suggestions.getSuggestions(excessFunds: any(named: 'excessFunds')),
+      ).thenAnswer((_) => pending.future);
+      when(() => goals.getGoals()).thenAnswer((_) async => [goal()]);
+      final bloc = build();
+
+      bloc.add(GenerateSuggestionsRequested(500));
+      await pumpEventQueue();
+      bloc.add(DashboardResetRequested());
+      await pumpEventQueue();
+      if (failing) {
+        pending.completeError(const ApiServerException('x'));
+      } else {
+        pending.complete(
+          SuggestionResult(allocations: [suggestion()], totalAllocated: 300),
+        );
+      }
+      await pumpEventQueue();
+
+      expect(bloc.state, isA<DashboardInitial>());
+      await bloc.close();
+    });
   }
+
+  test('an accepted suggestion that fails after a reset is dropped', () async {
+    final pending = Completer<void>();
+    when(
+      () => goals.insertAllocation(
+        any(),
+        any(),
+        accountId: any(named: 'accountId'),
+        subGoalId: any(named: 'subGoalId'),
+      ),
+    ).thenAnswer((_) => pending.future);
+    final bloc = build();
+
+    bloc.add(AcceptSuggestionRequested(suggestion()));
+    await pumpEventQueue();
+    bloc.add(DashboardResetRequested());
+    await pumpEventQueue();
+    pending.completeError(const ApiServerException('x'));
+    await pumpEventQueue();
+
+    expect(bloc.state, isA<DashboardInitial>());
+    await bloc.close();
+  });
 }

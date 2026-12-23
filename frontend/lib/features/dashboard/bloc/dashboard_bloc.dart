@@ -33,8 +33,8 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     on<DashboardResetRequested>(_onDashboardResetRequested);
   }
 
-  /// Bumped by [DashboardResetRequested]. A load that started before the
-  /// reset (for the previous user) checks it and drops its result.
+  /// Bumped by [DashboardResetRequested]. Whatever started before the reset
+  /// (for the previous user) checks it and drops its result.
   int _generation = 0;
 
   Future<void> _onDashboardInitialDataRequested(
@@ -87,6 +87,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     GenerateSuggestionsRequested event,
     Emitter<DashboardState> emit,
   ) async {
+    final generation = _generation;
     emit(DashboardLoading());
 
     try {
@@ -96,10 +97,13 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
       final result = await suggestionRepository.getSuggestions(
         excessFunds: event.excessFunds,
       );
+      if (generation != _generation) return;
 
       final goals = await goalRepository.getGoals();
+      if (generation != _generation) return;
       emit(DashboardSuggestionsLoaded(result, goals));
     } catch (e) {
+      if (generation != _generation) return;
       emit(DashboardError(ApiException.describe(e)));
     }
   }
@@ -109,6 +113,8 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     Emitter<DashboardState> emit,
   ) async {
     final allocation = event.allocation;
+    final generation = _generation;
+    var saved = 0.0;
 
     try {
       if (allocation.type == 'goal') {
@@ -125,6 +131,7 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
               entry.value,
               subGoalId: entry.key,
             );
+            saved += entry.value;
           }
         } else {
           await goalRepository.insertAllocation(
@@ -147,7 +154,14 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
       // the rest.
       if (state is DashboardDataLoaded) add(DashboardRefreshRequested());
     } catch (e) {
-      emit(DashboardError(ApiException.describe(e)));
+      if (generation != _generation) return;
+      // Some subgoals may have their share already. Say so, or the user funds
+      // them again with the rest.
+      final partly = saved > 0
+          ? 'Only \$${saved.toStringAsFixed(2)} of '
+                '\$${allocation.amount.toStringAsFixed(2)} was added. '
+          : '';
+      emit(DashboardError('$partly${ApiException.describe(e)}'));
     }
   }
 
