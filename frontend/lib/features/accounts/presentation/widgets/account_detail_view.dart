@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -435,7 +436,7 @@ class AccountDetailView extends StatelessWidget {
           context,
           'Current Balance',
           'Current state of the account',
-          DateFormat.yMMMd().format(DateTime.now()),
+          DateFormat.yMMMd().format(clock.now()),
           isLast: false,
           icon: Icons.account_balance_wallet_outlined,
         ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 import 'package:frontend/core/api/api_client.dart';
 import 'package:frontend/core/api/auth_token_store.dart';
@@ -160,7 +161,7 @@ class _FakeStore {
 
   String _id(String prefix) => '$prefix-new-${_nextId++}';
 
-  String get _now => DateTime.now().toIso8601String();
+  String get _now => clock.now().toIso8601String();
 
   Object? handle(
     String method,
