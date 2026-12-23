@@ -28,7 +28,7 @@ class AllocationHistoryScreen extends StatelessWidget {
           }
           if (state is AllocationHistoryError) {
             return Center(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24.0),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,

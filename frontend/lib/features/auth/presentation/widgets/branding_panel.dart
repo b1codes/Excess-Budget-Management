@@ -16,7 +16,7 @@ class BrandingPanel extends StatelessWidget {
       ),
       child: SafeArea(
         child: Center(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(48.0),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,

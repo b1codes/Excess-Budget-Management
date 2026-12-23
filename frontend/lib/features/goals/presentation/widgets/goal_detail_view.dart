@@ -90,7 +90,7 @@ class _GoalDetailViewState extends State<GoalDetailView> {
   /// Offline, the button did nothing and the error was lost, and a second tap
   /// while waiting sent the change twice. Now each dialog closes first.
   Future<bool> _change(Future<void> Function() request, String failure) async {
-    setState(() => _isLoading = true);
+    if (mounted) setState(() => _isLoading = true);
     try {
       await request();
       if (mounted) setState(() => _isLoading = false);
@@ -285,7 +285,8 @@ class _GoalDetailViewState extends State<GoalDetailView> {
     double totalAmount,
     Map<String, double> distribution,
   ) async {
-    setState(() => _isLoading = true);
+    // The goal can be closed under its dialog. Save what was confirmed anyway.
+    if (mounted) setState(() => _isLoading = true);
     try {
       // The backend rolls each allocation into the goal (and the subgoal,
       // when sub_goal_id is set), so allocations are the only write needed.
@@ -303,6 +304,7 @@ class _GoalDetailViewState extends State<GoalDetailView> {
         await _goalRepository.insertAllocation(_currentGoal.id, totalAmount);
       }
 
+      if (!mounted) return;
       await _refreshGoal();
 
       if (mounted) {
@@ -325,92 +327,96 @@ class _GoalDetailViewState extends State<GoalDetailView> {
         ? _currentGoal.currentAmount / _currentGoal.targetAmount
         : 0.0;
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Text(
-                  _currentGoal.name,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ).asHeading(),
+    return RefreshIndicator(
+      onRefresh: _refreshGoal,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 24.0,
+                vertical: 8.0,
               ),
-              Row(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  if (_isLoading)
-                    const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        semanticsLabel: 'Refreshing',
-                      ),
-                    )
-                  else
-                    IconButton(
-                      icon: const Icon(Icons.refresh),
-                      onPressed: _refreshGoal,
-                      tooltip: 'Refresh',
-                    ),
-                  IconButton(
-                    icon: Icon(
-                      Icons.delete_outline,
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                    tooltip: 'Delete Goal',
-                    onPressed: () {
-                      showDialog(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          title: const Text('Delete Goal'),
-                          content: Text(
-                            'Are you sure you want to delete "${_currentGoal.name}"?',
+                  Flexible(
+                    child: Text(
+                      _currentGoal.name,
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ).asHeading(),
+                  ),
+                  Row(
+                    children: [
+                      if (_isLoading)
+                        const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            semanticsLabel: 'Refreshing',
                           ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => context.popOnce(),
-                              child: const Text('Cancel'),
-                            ),
-                            TextButton(
-                              onPressed: () async {
-                                if (!context.popOnce()) return;
-                                final deleted = await _change(
-                                  () => _goalRepository.deleteGoal(
-                                    _currentGoal.id,
-                                  ),
-                                  'Could not delete goal',
-                                );
-                                if (deleted && mounted) {
-                                  widget.onDelete?.call();
-                                }
-                              },
-                              child: Text(
-                                'Delete',
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error,
-                                ),
-                              ),
-                            ),
-                          ],
+                        )
+                      else
+                        IconButton(
+                          icon: const Icon(Icons.refresh),
+                          onPressed: _refreshGoal,
+                          tooltip: 'Refresh',
                         ),
-                      );
-                    },
+                      IconButton(
+                        icon: Icon(
+                          Icons.delete_outline,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                        tooltip: 'Delete Goal',
+                        onPressed: () {
+                          showDialog(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              title: const Text('Delete Goal'),
+                              content: Text(
+                                'Are you sure you want to delete "${_currentGoal.name}"?',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => context.popOnce(),
+                                  child: const Text('Cancel'),
+                                ),
+                                TextButton(
+                                  onPressed: () async {
+                                    if (!context.popOnce()) return;
+                                    final deleted = await _change(
+                                      () => _goalRepository.deleteGoal(
+                                        _currentGoal.id,
+                                      ),
+                                      'Could not delete goal',
+                                    );
+                                    if (deleted && mounted) {
+                                      widget.onDelete?.call();
+                                    }
+                                  },
+                                  child: Text(
+                                    'Delete',
+                                    style: TextStyle(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.error,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: _refreshGoal,
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
+            ),
+            Padding(
               padding: const EdgeInsets.all(24.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -477,10 +483,15 @@ class _GoalDetailViewState extends State<GoalDetailView> {
                                       const SizedBox(width: 8),
                                       Expanded(child: Text(a.name)),
                                       const SizedBox(width: 8),
-                                      Text(
-                                        '\$${a.balance.toStringAsFixed(2)}',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
+                                      Flexible(
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            '\$${a.balance.toStringAsFixed(2)}',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -515,9 +526,9 @@ class _GoalDetailViewState extends State<GoalDetailView> {
                 ],
               ),
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 

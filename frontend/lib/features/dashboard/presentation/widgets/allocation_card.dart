@@ -98,14 +98,10 @@ class _AllocationCardState extends State<AllocationCard> {
     final isCompleted = targetGoal?.isCompleted ?? false;
 
     // Wider screens lay the cards out in a grid of fixed-height cells. On a
-    // phone there's room to show everything.
-    // The cells grow with the text size, and narrower lines need more of them.
-    final maxNameLines = context.isCompact
-        ? null
-        : (context.hasLargeText ? 3 : 1);
-    final maxReasonLines = context.isCompact
-        ? null
-        : (context.hasLargeText ? 6 : 2);
+    // phone, or with large text, there's room to show everything.
+    final inGrid = !context.isCompact && !context.hasLargeText;
+    final maxNameLines = inGrid ? 1 : null;
+    final maxReasonLines = inGrid ? 2 : null;
 
     return TweenAnimationBuilder<double>(
       duration: MediaQuery.disableAnimationsOf(context)
@@ -168,16 +164,22 @@ class _AllocationCardState extends State<AllocationCard> {
                             ],
                           ),
                         ),
-                        Text(
-                          '\$${widget.allocation.amount.toStringAsFixed(2)}',
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: color,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '\$${widget.allocation.amount.toStringAsFixed(2)}',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: color,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                            ),
+                          ),
                         ),
                       ],
                     ),

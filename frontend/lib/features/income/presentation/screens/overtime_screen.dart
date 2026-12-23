@@ -707,10 +707,13 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            value,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontWeight: FontWeight.bold,
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],
@@ -733,10 +736,12 @@ class _OvertimeScreenState extends State<OvertimeScreen> {
           children: [
             Flexible(child: Text(label, style: theme.textTheme.bodySmall)),
             const SizedBox(width: 8),
-            Text(
-              '${months.toStringAsFixed(1)} ${months == 1.0 ? 'month' : 'months'}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.bold,
+            Flexible(
+              child: Text(
+                '${months.toStringAsFixed(1)} ${months == 1.0 ? 'month' : 'months'}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],

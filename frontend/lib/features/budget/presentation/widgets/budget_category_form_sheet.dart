@@ -455,38 +455,41 @@ class _BudgetCategoryFormSheetState extends State<BudgetCategoryFormSheet> {
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
               ).asHeading(),
               const SizedBox(height: 24),
-              GridView.builder(
-                shrinkWrap: true,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 5,
-                  mainAxisSpacing: 16,
-                  crossAxisSpacing: 16,
-                ),
-                itemCount: _iconOptions.length,
-                itemBuilder: (context, index) {
-                  final MapEntry(key: icon, value: name) = _iconOptions.entries
-                      .elementAt(index);
-                  return Semantics(
-                    label: name,
-                    selected: icon == _selectedIcon,
-                    child: ThermalGlow(
-                      borderRadius: 12,
-                      onTap: () {
-                        setState(() => _selectedIcon = icon);
-                        context.popOnce();
-                      },
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(12),
+              Flexible(
+                child: GridView.builder(
+                  shrinkWrap: true,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 5,
+                    mainAxisSpacing: 16,
+                    crossAxisSpacing: 16,
+                  ),
+                  itemCount: _iconOptions.length,
+                  itemBuilder: (context, index) {
+                    final MapEntry(key: icon, value: name) = _iconOptions
+                        .entries
+                        .elementAt(index);
+                    return Semantics(
+                      label: name,
+                      selected: icon == _selectedIcon,
+                      child: ThermalGlow(
+                        borderRadius: 12,
+                        onTap: () {
+                          setState(() => _selectedIcon = icon);
+                          context.popOnce();
+                        },
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(icon, color: _selectedColor),
                         ),
-                        child: Icon(icon, color: _selectedColor),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ],
           ),

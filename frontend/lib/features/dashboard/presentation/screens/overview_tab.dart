@@ -74,10 +74,12 @@ class _OverviewTabState extends State<OverviewTab> {
           builder: (context, setDialogState) {
             return AlertDialog(
               title: const Text('Manual Allocation'),
+              scrollable: true,
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   DropdownButtonFormField<Goal>(
+                    isExpanded: true,
                     initialValue: selectedGoal,
                     decoration: const InputDecoration(labelText: 'Select Goal'),
                     items: goals.map((g) {
@@ -411,7 +413,7 @@ class _OverviewTabState extends State<OverviewTab> {
         const SizedBox(height: 16),
         LayoutBuilder(
           builder: (context, constraints) {
-            if (context.isCompact) {
+            if (context.isCompact || context.hasLargeText) {
               return Column(
                 children: suggestions.asMap().entries.map((entry) {
                   final index = entry.key;
@@ -433,7 +435,8 @@ class _OverviewTabState extends State<OverviewTab> {
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                 maxCrossAxisExtent: 450,
-                childAspectRatio: 1.4 / context.textScale,
+                // Not an aspect ratio, which made narrow cells too short.
+                mainAxisExtent: 230 * context.textScale,
                 crossAxisSpacing: 16,
                 mainAxisSpacing: 16,
               ),

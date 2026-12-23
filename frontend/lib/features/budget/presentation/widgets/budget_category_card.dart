@@ -61,6 +61,9 @@ class BudgetCategoryCard extends StatelessWidget {
                       children: [
                         Text(
                           category.name,
+                          // In the grid the card's height is fixed.
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(fontWeight: FontWeight.bold),
                         ),
@@ -90,6 +93,8 @@ class BudgetCategoryCard extends StatelessWidget {
                                 category.type == BudgetCategoryType.income
                                     ? 'Saved \$${category.spentAmount.toStringAsFixed(2)} of \$${category.limitAmount.toStringAsFixed(2)}'
                                     : 'Spent \$${category.spentAmount.toStringAsFixed(2)} of \$${category.limitAmount.toStringAsFixed(2)}',
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: colorScheme.onSurfaceVariant,
                                   fontFeatures: const [

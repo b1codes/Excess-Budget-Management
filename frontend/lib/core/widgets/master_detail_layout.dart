@@ -14,6 +14,9 @@ class MasterDetailLayout extends StatelessWidget {
   /// The widget to display on the right (detail) pane.
   final Widget? detail;
 
+  /// Less than any window that isn't compact leaves beside the open menu.
+  static const double _minWidth = 320;
+
   const MasterDetailLayout({super.key, required this.master, this.detail});
 
   @override
@@ -23,20 +26,28 @@ class MasterDetailLayout extends StatelessWidget {
     }
 
     return LayoutBuilder(
-      builder: (context, constraints) => Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Regression: this was always 400 wide. On a tablet with the menu
-          // open, that left the detail pane about 200, or nothing at all.
-          SizedBox(width: min(400, constraints.maxWidth * 0.45), child: master),
-          const VerticalDivider(width: 1),
-          Expanded(
-            child:
-                detail ??
-                const Center(child: Text('Select an item to view details')),
-          ),
-        ],
-      ),
+      builder: (context, constraints) {
+        // Hidden under a full-screen page, a screen keeps its old width while
+        // the window is resized. Coming from a phone's, two panes don't fit.
+        if (constraints.maxWidth < _minWidth) return master;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Regression: this was always 400 wide. On a tablet with the menu
+            // open, that left the detail pane about 200, or nothing at all.
+            SizedBox(
+              width: min(400, constraints.maxWidth * 0.45),
+              child: master,
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(
+              child:
+                  detail ??
+                  const Center(child: Text('Select an item to view details')),
+            ),
+          ],
+        );
+      },
     );
   }
 }

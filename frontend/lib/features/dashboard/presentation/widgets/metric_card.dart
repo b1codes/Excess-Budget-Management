@@ -53,12 +53,27 @@ class MetricCard extends StatelessWidget {
                 ),
               ],
             ),
-            const Spacer(),
-            Text(
-              value,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                letterSpacing: -0.5,
+            // Wraps, then shrinks if that still doesn't fit the card.
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, space) => Align(
+                  alignment: Alignment.bottomLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.bottomLeft,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: space.maxWidth),
+                      child: Text(
+                        value,
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: -0.5,
+                            ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
             if (subtitle != null) ...[const SizedBox(height: 8), subtitle!],

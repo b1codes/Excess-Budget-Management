@@ -196,7 +196,7 @@ class _BudgetCategoriesScreenState extends State<BudgetCategoriesScreen> {
                 else
                   SliverPadding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    sliver: context.isCompact
+                    sliver: context.isCompact || context.hasLargeText
                         ? SliverList(
                             delegate: SliverChildBuilderDelegate((
                               context,
@@ -225,7 +225,7 @@ class _BudgetCategoriesScreenState extends State<BudgetCategoriesScreen> {
                                   crossAxisCount: context.isMedium ? 2 : 3,
                                   mainAxisSpacing: 12,
                                   crossAxisSpacing: 12,
-                                  mainAxisExtent: 140 * context.textScale,
+                                  mainAxisExtent: 170 * context.textScale,
                                 ),
                             delegate: SliverChildBuilderDelegate((
                               context,
