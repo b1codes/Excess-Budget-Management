@@ -32,10 +32,9 @@ jobs:
           flutter-version-file: frontend/.fvmrc
           cache: true
 
-      # pubspec.lock isn't committed, so resolve the versions a build would get.
       - name: Resolve Dart packages
         working-directory: frontend
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: osv-scanner
         run: make scan-deps

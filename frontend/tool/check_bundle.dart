@@ -19,8 +19,7 @@ typedef _Part = ({
 });
 
 /// Limits are a few percent above the size when they were set (December 2026:
-/// 993, 2203, 678 and 11 kB). Lower one when its part shrinks. pubspec.lock
-/// isn't committed, so new package versions can move the first one a little.
+/// 993, 2203, 678 and 11 kB). Lower one when its part shrinks.
 final List<_Part> _parts = [
   (
     name: 'App code',

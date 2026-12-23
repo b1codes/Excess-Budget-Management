@@ -29,8 +29,7 @@ docker build --quiet ${platform[@]+"${platform[@]}"} -t "$image" \
 rm -rf widgetbook/build/goldens
 mkdir -p widgetbook/build/goldens widgetbook/test/goldens
 
-# Works on a copy without pubspec.lock, as CI does: the lock files aren't
-# committed, and `pub get` in the container would break the host's setup.
+# Works on a copy: `pub get` in the container would break the host's setup.
 # shellcheck disable=SC2016 # expanded in the container
 docker run --rm --init ${platform[@]+"${platform[@]}"} \
   --name "excess-visual-goldens-$$" \
@@ -41,10 +40,10 @@ docker run --rm --init ${platform[@]+"${platform[@]}"} \
   -e OWNER="$(id -u):$(id -g)" \
   "$image" bash -c '
     set -euo pipefail
-    tar -C /src --exclude=.dart_tool --exclude=build --exclude=pubspec.lock \
+    tar -C /src --exclude=.dart_tool --exclude=build \
       --exclude=./widgetbook/test/goldens --exclude=.fvm -cf - . | tar -C /work -xf -
     cd /work/widgetbook
-    flutter pub get >/tmp/pub.log 2>&1 || { cat /tmp/pub.log >&2; exit 1; }
+    flutter pub get --enforce-lockfile >/tmp/pub.log 2>&1 || { cat /tmp/pub.log >&2; exit 1; }
     status=0
     flutter test test/goldens_test.dart "$@" || status=$?
     chown -R "$OWNER" test/goldens build/goldens

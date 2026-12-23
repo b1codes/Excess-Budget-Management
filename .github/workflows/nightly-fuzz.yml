@@ -70,7 +70,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: frontend
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Run the monkey
         run: frontend/tool/monkey.sh
@@ -108,7 +108,7 @@ jobs:
 
       - name: Install Flutter dependencies
         working-directory: frontend
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Run the monkey
         run: |

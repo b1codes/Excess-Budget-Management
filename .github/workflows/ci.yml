@@ -130,7 +130,7 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: dart format
         run: dart format --output=none --set-exit-if-changed lib test tool integration_test test_driver
@@ -199,7 +199,7 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Generated code is up to date
         run: |
@@ -247,7 +247,7 @@ jobs:
 
       - name: Install Flutter dependencies
         working-directory: frontend
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Pull service images
         run: |
