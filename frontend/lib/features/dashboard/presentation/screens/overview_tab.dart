@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/widgets/load_error.dart';
+import '../../../../core/utils/validation_utils.dart';
+import '../../../../core/navigation.dart';
 import '../../../../core/breakpoints.dart';
 import '../../../../core/theme/refractive_glass.dart';
 import '../../../../core/widgets/semantics_extensions.dart';
@@ -44,7 +46,7 @@ class _OverviewTabState extends State<OverviewTab> {
   }
 
   void _analyzeFunds() {
-    final val = double.tryParse(_amountController.text);
+    final val = ValidationUtils.parseAmount(_amountController.text);
     if (val != null && val > 0) {
       context.read<DashboardBloc>().add(GenerateSuggestionsRequested(val));
     } else {
@@ -97,13 +99,15 @@ class _OverviewTabState extends State<OverviewTab> {
               ),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () => context.popOnce(),
                   child: const Text('Cancel'),
                 ),
                 ElevatedButton(
                   onPressed: () {
                     if (selectedGoal != null) {
-                      final amount = double.tryParse(amountController.text);
+                      final amount = ValidationUtils.parseAmount(
+                        amountController.text,
+                      );
                       if (amount != null && amount > 0) {
                         final allocation = Allocation(
                           id: selectedGoal!.id,
@@ -114,7 +118,7 @@ class _OverviewTabState extends State<OverviewTab> {
                         );
 
                         if (selectedGoal!.subGoals.isNotEmpty) {
-                          Navigator.pop(context);
+                          if (!context.popOnce()) return;
                           showModalBottomSheet(
                             context: context,
                             isScrollControlled: true,
@@ -122,7 +126,7 @@ class _OverviewTabState extends State<OverviewTab> {
                               goal: selectedGoal!,
                               amount: amount,
                               onConfirm: (distribution) {
-                                Navigator.pop(context);
+                                if (!context.popOnce()) return;
                                 context.read<DashboardBloc>().add(
                                   AcceptSuggestionRequested(
                                     allocation,
@@ -133,10 +137,10 @@ class _OverviewTabState extends State<OverviewTab> {
                             ),
                           );
                         } else {
+                          if (!context.popOnce()) return;
                           context.read<DashboardBloc>().add(
                             AcceptSuggestionRequested(allocation),
                           );
-                          Navigator.pop(context);
                         }
                       }
                     }
@@ -170,7 +174,7 @@ class _OverviewTabState extends State<OverviewTab> {
             // needs its own hero tag or route transitions find duplicates.
             heroTag: 'overview_fab',
             onPressed: () async {
-              await context.push('/bulk-entry');
+              await context.pushOnce('/bulk-entry');
               // The overview stays mounted underneath, so pick up whatever
               // was just entered.
               if (context.mounted) {
@@ -184,7 +188,7 @@ class _OverviewTabState extends State<OverviewTab> {
             onRefresh: () async {
               // Trigger a refresh of current amount if needed,
               // for now we just reset or re-analyze if we have an amount
-              final val = double.tryParse(_amountController.text);
+              final val = ValidationUtils.parseAmount(_amountController.text);
               if (val != null && val > 0) {
                 context.read<DashboardBloc>().add(
                   GenerateSuggestionsRequested(val),
@@ -220,16 +224,10 @@ class _OverviewTabState extends State<OverviewTab> {
                       ] else if (state is DashboardSuggestionsLoaded)
                         _buildSuggestionsList(context, state)
                       else if (state is DashboardError)
-                        Center(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 40),
-                            child: Text(
-                              'Error: ${state.message}',
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                              textAlign: TextAlign.center,
-                            ).asLiveRegion(),
+                        LoadError(
+                          message: state.message,
+                          onRetry: () => context.read<DashboardBloc>().add(
+                            DashboardInitialDataRequested(),
                           ),
                         )
                       else
@@ -272,7 +270,7 @@ class _OverviewTabState extends State<OverviewTab> {
         ),
         const SizedBox(width: 8),
         IconButton.filledTonal(
-          onPressed: () => context.push('/history'),
+          onPressed: () => context.pushOnce('/history'),
           icon: const Icon(Icons.history),
           tooltip: 'Allocation History',
         ),

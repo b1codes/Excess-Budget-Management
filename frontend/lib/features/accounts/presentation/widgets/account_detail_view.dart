@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/widgets/trailing_amount.dart';
+import '../../../../core/utils/validation_utils.dart';
+import '../../../../core/navigation.dart';
 import '../../../../features/budget/models/expense.dart';
 import '../../../../features/income/models/income.dart';
 import '../../bloc/account_bloc.dart';
@@ -25,6 +28,7 @@ class AccountForm extends StatefulWidget {
 class _AccountFormState extends State<AccountForm> {
   late TextEditingController _nameController;
   late TextEditingController _balanceController;
+  String? _balanceError;
 
   @override
   void initState() {
@@ -52,10 +56,19 @@ class _AccountFormState extends State<AccountForm> {
   }
 
   void _save() {
+    // The second tap of a double tap, which would add the account twice.
+    if (!context.isTopRoute) return;
     final name = _nameController.text.trim();
-    final balance = double.tryParse(_balanceController.text.trim()) ?? 0.0;
+    final text = _balanceController.text.trim();
+    // Regression: anything unreadable, such as "1,250.00", was saved as 0.
+    final balance = text.isEmpty ? 0.0 : ValidationUtils.parseAmount(text);
+    setState(
+      () => _balanceError = balance == null
+          ? 'Enter an amount like 1250.00'
+          : null,
+    );
 
-    if (name.isNotEmpty) {
+    if (name.isNotEmpty && balance != null) {
       if (widget.account == null) {
         context.read<AccountBloc>().add(AddAccount(name, balance));
       } else {
@@ -84,10 +97,11 @@ class _AccountFormState extends State<AccountForm> {
         const SizedBox(height: 16),
         TextFormField(
           controller: _balanceController,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Balance',
-            border: OutlineInputBorder(),
+            border: const OutlineInputBorder(),
             prefixText: '\$',
+            errorText: _balanceError,
           ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
@@ -390,7 +404,7 @@ class AccountDetailView extends StatelessWidget {
                       : (isExpense ? 'Expense' : 'Income'),
                 ),
                 subtitle: Text(DateFormat.yMMMd().format(date)),
-                trailing: Text(
+                trailing: TrailingAmount(
                   (isExpense ? '-' : '+') + format.format(amount),
                   style: TextStyle(
                     color: isExpense
@@ -516,13 +530,13 @@ class AccountDetailView extends StatelessWidget {
         content: Text('Are you sure you want to delete "${account.name}"?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => context.popOnce(),
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () {
+              if (!context.popOnce()) return;
               accountBloc.add(DeleteAccount(account.id));
-              Navigator.pop(context);
               onDelete?.call();
             },
             child: Text(

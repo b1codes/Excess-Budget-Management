@@ -1736,6 +1736,8 @@
             "name": "days",
             "schema": {
               "default": 30,
+              "maximum": 3650,
+              "minimum": 1,
               "title": "Days",
               "type": "integer"
             },
@@ -2189,6 +2191,7 @@
             "anyOf": [
               {
                 "maxLength": 200,
+                "pattern": "^[^\\x00]*$",
                 "type": "string"
               },
               {
@@ -2201,6 +2204,7 @@
             "anyOf": [
               {
                 "maxLength": 200,
+                "pattern": "^[^\\x00]*$",
                 "type": "string"
               },
               {
@@ -2412,6 +2416,8 @@
             "title": "Expected Amount"
           },
           "frequency": {
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Frequency",
             "type": "string"
           }
@@ -2429,6 +2435,8 @@
           "name": {
             "anyOf": [
               {
+                "maxLength": 200,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -2455,6 +2463,8 @@
           "frequency": {
             "anyOf": [
               {
+                "maxLength": 200,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -2544,6 +2554,7 @@
           },
           "description": {
             "default": "",
+            "maxLength": 2000,
             "title": "Description",
             "type": "string"
           },
@@ -2604,6 +2615,7 @@
           "description": {
             "anyOf": [
               {
+                "maxLength": 2000,
                 "type": "string"
               },
               {
@@ -2945,7 +2957,7 @@
             "type": "string"
           },
           "spent_amount": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Spent Amount",
             "type": "string"
           },
@@ -3028,6 +3040,8 @@
           "icon_code": {
             "anyOf": [
               {
+                "maximum": 1114111,
+                "minimum": 0,
                 "type": "integer"
               },
               {
@@ -3061,6 +3075,8 @@
           "name": {
             "anyOf": [
               {
+                "maxLength": 200,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -3102,6 +3118,8 @@
           "icon_code": {
             "anyOf": [
               {
+                "maximum": 1114111,
+                "minimum": 0,
                 "type": "integer"
               },
               {
@@ -3113,6 +3131,7 @@
           "color_hex": {
             "anyOf": [
               {
+                "maxLength": 9,
                 "type": "string"
               },
               {
@@ -3137,12 +3156,12 @@
             "type": "string"
           },
           "target_amount": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Target Amount",
             "type": "string"
           },
           "current_amount": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Current Amount",
             "type": "string"
           },
@@ -3231,7 +3250,7 @@
             "type": "string"
           },
           "current_amount": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Current Amount",
             "type": "string"
           },
@@ -3315,6 +3334,8 @@
           "name": {
             "anyOf": [
               {
+                "maxLength": 200,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -3430,6 +3451,8 @@
           "name": {
             "anyOf": [
               {
+                "maxLength": 200,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -3600,6 +3623,7 @@
           },
           "description": {
             "default": "",
+            "maxLength": 2000,
             "title": "Description",
             "type": "string"
           },
@@ -3661,6 +3685,7 @@
           "description": {
             "anyOf": [
               {
+                "maxLength": 2000,
                 "type": "string"
               },
               {
@@ -3939,6 +3964,7 @@
           "excess_funds": {
             "anyOf": [
               {
+                "exclusiveMinimum": 0.0,
                 "type": "number"
               },
               {
@@ -3958,27 +3984,27 @@
       "DashboardSummaryOut": {
         "properties": {
           "total_balance": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Total Balance",
             "type": "string"
           },
           "goals_total_target": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Goals Total Target",
             "type": "string"
           },
           "goals_total_current": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Goals Total Current",
             "type": "string"
           },
           "budgets_total_limit": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Budgets Total Limit",
             "type": "string"
           },
           "budgets_total_spent": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Budgets Total Spent",
             "type": "string"
           }

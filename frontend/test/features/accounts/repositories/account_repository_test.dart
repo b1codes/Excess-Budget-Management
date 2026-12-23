@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:frontend/core/api/api_client.dart';
@@ -269,6 +270,27 @@ void main() {
         expect(first[0].id, 'acc-1');
       },
     );
+
+    // Regression: a failed first request ended the stream.
+    test('keeps polling when the first request fails', () {
+      fakeAsync((async) {
+        adapter
+          ..enqueue(500, null)
+          ..enqueue(200, [
+            _accountJson(id: 'acc-1', name: 'Checking', balance: '1000.00'),
+          ]);
+        final events = <String>[];
+        final sub = repository.getAccountsStream().listen(
+          (accounts) => events.add('${accounts.length} loaded'),
+          onError: (_) => events.add('error'),
+        );
+        async.elapse(const Duration(seconds: 1));
+        expect(events, ['error']);
+        async.elapse(const Duration(seconds: 30));
+        expect(events, ['error', '1 loaded']);
+        sub.cancel();
+      });
+    });
   });
 }
 

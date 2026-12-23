@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
+import '../../../../core/navigation.dart';
 import '../../../../core/api/api_client.dart';
 import '../../../../core/breakpoints.dart';
 import '../../../../core/theme/refractive_glass.dart';
@@ -105,11 +105,11 @@ class _GoalListScreenState extends State<GoalListScreen> with ReloadWhenShown {
         content: Text('Are you sure you want to delete "${goal.name}"?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => context.popOnce(false),
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => context.popOnce(true),
             child: Text(
               'Delete',
               style: TextStyle(color: Theme.of(context).colorScheme.error),
@@ -139,7 +139,7 @@ class _GoalListScreenState extends State<GoalListScreen> with ReloadWhenShown {
               actions: [
                 IconButton(
                   icon: const Icon(Icons.trending_up),
-                  onPressed: () => context.push('/goals/overtime'),
+                  onPressed: () => context.pushOnce('/goals/overtime'),
                   tooltip: 'Overtime Accelerator',
                 ),
               ],
@@ -187,7 +187,7 @@ class _GoalListScreenState extends State<GoalListScreen> with ReloadWhenShown {
           return Padding(
             padding: const EdgeInsets.only(bottom: 16),
             child: ThermalGlow(
-              onTap: () => context.push('/goals/overtime'),
+              onTap: () => context.pushOnce('/goals/overtime'),
               child: RefractiveGlass(
                 child: ListTile(
                   leading: Icon(
@@ -227,6 +227,8 @@ class _GoalListScreenState extends State<GoalListScreen> with ReloadWhenShown {
           isSelected: isSelected,
           onTap: () async {
             if (context.isCompact) {
+              // Already opening, from the first tap of a double tap.
+              if (!context.isTopRoute) return;
               await Navigator.push(
                 context,
                 MaterialPageRoute(

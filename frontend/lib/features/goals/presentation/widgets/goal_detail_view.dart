@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/utils/validation_utils.dart';
+import '../../../../core/navigation.dart';
 import '../../../../../core/api/api_client.dart';
 import '../../../../core/theme/llc_theme.dart';
 import '../../../../core/theme/refractive_glass.dart';
@@ -81,7 +83,30 @@ class _GoalDetailViewState extends State<GoalDetailView> {
     }
   }
 
+  /// Sends a change to this goal, then shows the result. Returns whether it
+  /// worked.
+  ///
+  /// Regression: the dialogs awaited their request themselves, without a catch.
+  /// Offline, the button did nothing and the error was lost, and a second tap
+  /// while waiting sent the change twice. Now each dialog closes first.
+  Future<bool> _change(Future<void> Function() request, String failure) async {
+    setState(() => _isLoading = true);
+    try {
+      await request();
+      if (mounted) setState(() => _isLoading = false);
+      return true;
+    } catch (e) {
+      if (!mounted) return false;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$failure: $e')));
+      return false;
+    }
+  }
+
   void _showAddSubGoal() {
+    final formKey = GlobalKey<FormState>();
     final nameController = TextEditingController();
     final amountController = TextEditingController();
 
@@ -89,38 +114,44 @@ class _GoalDetailViewState extends State<GoalDetailView> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Add Subgoal'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(
-                labelText: 'Subgoal Name (e.g., Apple Pencil)',
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: nameController,
+                decoration: const InputDecoration(
+                  labelText: 'Subgoal Name (e.g., Apple Pencil)',
+                ),
+                validator: (value) =>
+                    ValidationUtils.validateRequired(value, 'Name'),
               ),
-            ),
-            TextField(
-              controller: amountController,
-              decoration: const InputDecoration(labelText: 'Target Amount'),
-              keyboardType: TextInputType.number,
-            ),
-          ],
+              TextFormField(
+                controller: amountController,
+                decoration: const InputDecoration(labelText: 'Target Amount'),
+                keyboardType: TextInputType.number,
+                validator: ValidationUtils.validateAmount,
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => context.popOnce(),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
             onPressed: () async {
-              final name = nameController.text;
-              final amount = double.tryParse(amountController.text);
-              if (name.isNotEmpty && amount != null) {
-                await _goalRepository.addSubGoal(_currentGoal.id, name, amount);
-                if (context.mounted) {
-                  Navigator.pop(context);
-                  _refreshGoal();
-                }
-              }
+              if (!formKey.currentState!.validate()) return;
+              final name = nameController.text.trim();
+              final amount = double.parse(amountController.text.trim());
+              if (!context.popOnce()) return;
+              final added = await _change(
+                () => _goalRepository.addSubGoal(_currentGoal.id, name, amount),
+                'Could not add subgoal',
+              );
+              if (added && mounted) _refreshGoal();
             },
             child: const Text('Add'),
           ),
@@ -130,6 +161,7 @@ class _GoalDetailViewState extends State<GoalDetailView> {
   }
 
   void _showEditSubGoalAmount(SubGoal subGoal) {
+    final formKey = GlobalKey<FormState>();
     final amountController = TextEditingController(
       text: subGoal.currentAmount.toStringAsFixed(2),
     );
@@ -138,44 +170,50 @@ class _GoalDetailViewState extends State<GoalDetailView> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Update ${subGoal.name}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Current Progress: \$${subGoal.currentAmount.toStringAsFixed(2)} / \$${subGoal.targetAmount.toStringAsFixed(2)}',
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: amountController,
-              decoration: const InputDecoration(
-                labelText: 'New Current Amount',
-                prefixText: '\$',
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Current Progress: \$${subGoal.currentAmount.toStringAsFixed(2)} / \$${subGoal.targetAmount.toStringAsFixed(2)}',
               ),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: amountController,
+                decoration: const InputDecoration(
+                  labelText: 'New Current Amount',
+                  prefixText: '\$',
+                ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                autofocus: true,
+                // Not validateAmount: going back to zero is fine here.
+                validator: (value) =>
+                    ValidationUtils.parseAmount(value ?? '') == null
+                    ? 'Enter an amount like 25.00'
+                    : null,
               ),
-              autofocus: true,
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => context.popOnce(),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
             onPressed: () async {
-              final newAmount = double.tryParse(amountController.text);
-              if (newAmount != null) {
-                await _goalRepository.updateSubGoalAmount(
-                  subGoal.id,
-                  newAmount,
-                );
-                if (context.mounted) {
-                  Navigator.pop(context);
-                  _refreshGoal();
-                }
-              }
+              if (!formKey.currentState!.validate()) return;
+              final newAmount = double.parse(amountController.text.trim());
+              if (!context.popOnce()) return;
+              final updated = await _change(
+                () =>
+                    _goalRepository.updateSubGoalAmount(subGoal.id, newAmount),
+                'Could not update subgoal',
+              );
+              if (updated && mounted) _refreshGoal();
             },
             child: const Text('Save'),
           ),
@@ -185,36 +223,40 @@ class _GoalDetailViewState extends State<GoalDetailView> {
   }
 
   void _showManualFundGoal() {
+    final formKey = GlobalKey<FormState>();
     final amountController = TextEditingController();
 
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Fund ${_currentGoal.name}'),
-        content: TextField(
-          controller: amountController,
-          decoration: const InputDecoration(
-            labelText: 'Amount to Add',
-            prefixText: '\$',
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: amountController,
+            decoration: const InputDecoration(
+              labelText: 'Amount to Add',
+              prefixText: '\$',
+            ),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            autofocus: true,
+            validator: ValidationUtils.validateAmount,
           ),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          autofocus: true,
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => context.popOnce(),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
             onPressed: () {
-              final amount = double.tryParse(amountController.text);
-              if (amount != null && amount > 0) {
-                Navigator.pop(context);
-                if (_currentGoal.subGoals.isNotEmpty) {
-                  _showSubGoalDistribution(amount);
-                } else {
-                  _applyManualFunding(amount, {});
-                }
+              if (!formKey.currentState!.validate()) return;
+              final amount = double.parse(amountController.text.trim());
+              if (!context.popOnce()) return;
+              if (_currentGoal.subGoals.isNotEmpty) {
+                _showSubGoalDistribution(amount);
+              } else {
+                _applyManualFunding(amount, {});
               }
             },
             child: const Text('Next'),
@@ -232,7 +274,7 @@ class _GoalDetailViewState extends State<GoalDetailView> {
         goal: _currentGoal,
         amount: amount,
         onConfirm: (distribution) {
-          Navigator.pop(context);
+          if (!context.popOnce()) return;
           _applyManualFunding(amount, distribution);
         },
       ),
@@ -331,16 +373,19 @@ class _GoalDetailViewState extends State<GoalDetailView> {
                           ),
                           actions: [
                             TextButton(
-                              onPressed: () => Navigator.pop(context),
+                              onPressed: () => context.popOnce(),
                               child: const Text('Cancel'),
                             ),
                             TextButton(
                               onPressed: () async {
-                                await _goalRepository.deleteGoal(
-                                  _currentGoal.id,
+                                if (!context.popOnce()) return;
+                                final deleted = await _change(
+                                  () => _goalRepository.deleteGoal(
+                                    _currentGoal.id,
+                                  ),
+                                  'Could not delete goal',
                                 );
-                                if (context.mounted) {
-                                  Navigator.pop(context);
+                                if (deleted && mounted) {
                                   widget.onDelete?.call();
                                 }
                               },
@@ -729,8 +774,13 @@ class _GoalDetailViewState extends State<GoalDetailView> {
                         IconButton(
                           icon: const Icon(Icons.delete_outline, size: 20),
                           onPressed: () async {
-                            await _goalRepository.deleteSubGoal(subGoal.id);
-                            _refreshGoal();
+                            // Also stops the second tap of a double tap.
+                            if (_isLoading) return;
+                            final deleted = await _change(
+                              () => _goalRepository.deleteSubGoal(subGoal.id),
+                              'Could not delete subgoal',
+                            );
+                            if (deleted && mounted) _refreshGoal();
                           },
                           tooltip: 'Delete Subgoal',
                         ),

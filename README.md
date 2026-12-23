@@ -177,7 +177,7 @@ to `main`, and on demand. Each area has its own job, and each one has a matching
 | --- | --- | --- |
 | Backend · lint | `ruff check` + `ruff format --check`, OpenAPI snapshot is current | `make lint format-check openapi-check` |
 | Backend · tests + coverage | pytest against the Firestore emulator, coverage gate | `make test-cov` (after `make up`) |
-| Frontend | `dart format`, `flutter analyze`, tests, coverage gate | `make fe-check fe-test-cov` |
+| Frontend | `dart format`, `flutter analyze`, tests, coverage gate, one monkey round | `make fe-check fe-test-cov monkey` |
 | Widgetbook | generated catalog is current, format, analyze, use-case smoke and accessibility tests | `make wb-check` |
 | Infra | `terraform fmt -check`, `validate` and `test` with AWS mocked (no credentials) | `make tf-check` |
 | Container | Dockerfile lint, misconfiguration scan (Dockerfile + Terraform), production image smoke test | `make iac-scan smoke-test container-smoke` |
@@ -260,6 +260,9 @@ against `firestore.indexes.json` and raises production's error. If a test fails 
 - `fake_api.dart`: `FakeApi`, a real `ApiClient` over a fake HTTP adapter. Queue
   responses with `enqueue`, or answer by path with `route`, then assert on the
   recorded `requests`.
+- `stateful_api.dart` and `stateful_app.dart`: the whole app on an in-memory API
+  that remembers changes, checks every request against `backend/openapi.json`, and
+  can be slow, flaky or offline.
 - `mocks.dart`: mocktail repository mocks and model builders for bloc tests.
 - `widget_harness.dart`: `pumpHarness` (the app theme plus providers) and
   `MockBloc`s for the app-wide blocs.
@@ -271,6 +274,29 @@ against `firestore.indexes.json` and raises production's error. If a test fails 
 
 **Accessibility** is checked for every Widgetbook use case, so adding a widget to
 the catalog covers it. See `frontend/widgetbook/README.md`.
+
+**Random input.** Every run has a seed, and logs what it did, so a failure can be
+replayed. Pull requests use fixed seeds; `.github/workflows/nightly-fuzz.yml` runs
+all three for longer with a new seed each night, and can be started by hand with a
+seed of your choice.
+
+```bash
+make monkey SEED=123                   # taps, drags, typing, rotation and a bad network
+                                       # on the whole app, with an in-memory API
+make monkey MONKEY_MINUTES=10          # keep going with new seeds
+make monkey-e2e ARGS="--dart-define=SEED=123 --dart-define=MONKEY_SECONDS=300"
+                                       # in Chrome, against the real API
+FUZZ_EXAMPLES=500 uv run pytest apps/common/tests/test_api_fuzz.py --hypothesis-seed=123
+                                       # in backend/: requests made up from the
+                                       # OpenAPI schema (Schemathesis)
+```
+
+A failing monkey session prints its last actions and the command to replay it, and
+saves the full list in `frontend/build/monkey/` (Chrome: `frontend/build/e2e/`).
+Fix what it found together with a small test that does just the steps that matter:
+`frontend/test/edge_cases/` for the app, `test_fuzz_regressions.py` for the API.
+Overflowing layouts are listed but don't fail the widget monkey, because the test
+font is much wider than the real one.
 
 **End-to-end journeys.** `frontend/integration_test/` drives the real web app in
 Chrome against a production-like backend: Django under gunicorn with `DEBUG` off,

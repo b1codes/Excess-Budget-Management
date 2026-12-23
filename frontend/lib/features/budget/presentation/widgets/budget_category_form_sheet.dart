@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/navigation.dart';
 import '../../bloc/budget_bloc.dart';
 import '../../models/budget_category.dart';
 import '../../../../core/theme/thermal_glow.dart';
@@ -113,6 +114,7 @@ class _BudgetCategoryFormSheetState extends State<BudgetCategoryFormSheet> {
   }
 
   void _save() {
+    if (!context.isTopRoute) return;
     if (_formKey.currentState!.validate()) {
       final name = _nameController.text.trim();
       final limit = double.tryParse(_limitController.text.trim()) ?? 0.0;
@@ -140,7 +142,7 @@ class _BudgetCategoryFormSheetState extends State<BudgetCategoryFormSheet> {
         );
       }
 
-      Navigator.of(context).pop();
+      context.popOnce();
     }
   }
 
@@ -471,7 +473,7 @@ class _BudgetCategoryFormSheetState extends State<BudgetCategoryFormSheet> {
                       borderRadius: 12,
                       onTap: () {
                         setState(() => _selectedIcon = icon);
-                        Navigator.pop(context);
+                        context.popOnce();
                       },
                       child: Container(
                         decoration: BoxDecoration(

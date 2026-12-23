@@ -18,7 +18,9 @@ class BudgetRepository {
   /// Polled replacement for Supabase realtime stream.
   /// Emits the current list immediately, then every 30 seconds.
   Stream<List<BudgetCategory>> getBudgetCategoriesStream() async* {
-    yield await getBudgetCategories();
+    // Not `yield await`: that ends the stream when it fails, and with it the
+    // polling, so opening the tab offline broke it until the app was restarted.
+    yield* Stream.fromFuture(getBudgetCategories());
     yield* Stream.periodic(
       const Duration(seconds: 30),
     ).asyncMap((_) => getBudgetCategories());

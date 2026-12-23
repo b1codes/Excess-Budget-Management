@@ -193,7 +193,7 @@ void main() {
   });
 
   group('AccountForm', () {
-    testWidgets('adds a new account, defaulting a bad balance to 0', (
+    testWidgets('adds a new account, defaulting a blank balance to 0', (
       tester,
     ) async {
       var saved = false;
@@ -207,13 +207,39 @@ void main() {
         find.widgetWithText(TextFormField, 'Account Name'),
         'Cash',
       );
-      await tester.enterText(find.widgetWithText(TextFormField, '0.0'), 'abc');
+      await tester.enterText(find.widgetWithText(TextFormField, '0.0'), '');
       await tester.tap(find.text('Save'));
       await tester.pump();
 
       verify(() => accounts.add(const AddAccount('Cash', 0))).called(1);
       expect(saved, isTrue);
     });
+
+    // Regression: any balance it couldn't read was saved as 0, so typing
+    // "1,250.00" into an existing account wiped its balance.
+    for (final bad in ['abc', '1,250.00', 'NaN', 'Infinity', '1e400', '-5']) {
+      testWidgets('refuses the balance "$bad"', (tester) async {
+        var saved = false;
+        await pumpHarness(
+          tester,
+          AccountForm(
+            account: account(name: 'Checking', balance: 1500),
+            onSaved: () => saved = true,
+          ),
+          blocs: [BlocProvider<AccountBloc>.value(value: accounts)],
+        );
+        await tester.enterText(
+          find.widgetWithText(TextFormField, '1500.0'),
+          bad,
+        );
+        await tester.tap(find.text('Save'));
+        await tester.pump();
+
+        verifyNever(() => accounts.add(any()));
+        expect(saved, isFalse);
+        expect(find.text('Enter an amount like 1250.00'), findsOneWidget);
+      });
+    }
 
     testWidgets('picks up a new account passed in', (tester) async {
       final host = GlobalKey<_FormHostState>();

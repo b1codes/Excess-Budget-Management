@@ -74,5 +74,24 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
     });
+
+    // Regression: the list was always 400 wide, so on a tablet with the menu
+    // open the detail pane got what little was left. Found by the monkey test.
+    testWidgets('leaves the detail pane most of a narrow space', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(820, 1180);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        createWidget(450, detail: const SizedBox.expand(key: Key('detail'))),
+      );
+
+      expect(
+        tester.getSize(find.byKey(const Key('detail'))).width,
+        greaterThan(225),
+      );
+    });
   });
 }

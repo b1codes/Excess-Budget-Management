@@ -17,6 +17,9 @@
 #   E2E_KEEP_STACK=1      leave the services and API running afterwards
 #   E2E_API_PORT, E2E_WEB_PORT, E2E_DB_PORT, E2E_FIRESTORE_PORT,
 #   E2E_DRIVER_PORT       override the default ports
+#   E2E_NAME              prefix for the container names (default excess-e2e),
+#                         to run beside another copy on other ports
+#   E2E_TARGET            the test to run (default integration_test/app_e2e_test.dart)
 #
 # Output lands in frontend/build/e2e/: backend.log, chromedriver.log, and
 # screenshots/ of any journey that failed.
@@ -32,13 +35,14 @@ DB_PORT="${E2E_DB_PORT:-28432}"
 FIRESTORE_PORT="${E2E_FIRESTORE_PORT:-28080}"
 DRIVER_PORT="${E2E_DRIVER_PORT:-4444}"
 PROJECT=excess-budget-e2e
-DB_CONTAINER=excess-e2e-db
-FIRESTORE_CONTAINER=excess-e2e-firestore
+DB_CONTAINER="${E2E_NAME:-excess-e2e}-db"
+FIRESTORE_CONTAINER="${E2E_NAME:-excess-e2e}-firestore"
+TARGET="${E2E_TARGET:-integration_test/app_e2e_test.dart}"
 
 frontend="$(cd "$(dirname "$0")/.." && pwd)"
 backend="$frontend/../backend"
 out="$frontend/build/e2e"
-rm -rf "$out/screenshots"
+rm -rf "$out/screenshots" "$out/report.json"
 mkdir -p "$out"
 
 log() { printf '\033[36m[e2e]\033[0m %s\n' "$*"; }
@@ -172,11 +176,11 @@ wait_for 30 chromedriver curl -fsS "http://localhost:$DRIVER_PORT/status"
 headless=(--headless)
 [[ "${E2E_HEADED:-}" == 1 ]] && headless=(--no-headless)
 
-log "Running the journeys"
+log "Running $TARGET"
 cd "$frontend"
 "${flutter[@]}" drive \
   --driver=test_driver/integration_test.dart \
-  --target=integration_test/app_e2e_test.dart \
+  --target="$TARGET" \
   -d web-server --web-port="$WEB_PORT" \
   --browser-name=chrome --driver-port="$DRIVER_PORT" "${headless[@]}" \
   --browser-dimension=1440x900 \
@@ -185,5 +189,5 @@ cd "$frontend"
 
 # flutter drive's exit status isn't reliable on web; trust the result line.
 grep -q '^All tests passed' "$out/flutter-drive.log" ||
-  die "Journeys failed. See above, and $out"
-log "All journeys passed."
+  die "Failed. See above, and $out"
+log "All passed."

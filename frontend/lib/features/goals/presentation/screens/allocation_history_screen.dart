@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/widgets/trailing_amount.dart';
 import '../../bloc/allocation_history_bloc.dart';
 import '../../bloc/allocation_history_event.dart';
 import '../../bloc/allocation_history_state.dart';
@@ -146,7 +147,7 @@ class AllocationHistoryScreen extends StatelessWidget {
                             ).colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        trailing: Text(
+                        trailing: TrailingAmount(
                           NumberFormat.currency(
                             symbol: r'$',
                           ).format(item.amount),

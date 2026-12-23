@@ -173,6 +173,47 @@ void main() {
     });
   });
 
+  // Regression: when the retry failed too, the request never completed, and
+  // neither did any that failed after it.
+  test(
+    'passes on the error when the retry after a refresh fails',
+    () async {
+      adapter
+        ..enqueue(401, {'detail': 'expired'})
+        ..enqueue(200, {'access': 'new-access', 'refresh': 'r2'})
+        ..enqueue(422, {'detail': 'bad amount'})
+        ..enqueue(500, null);
+
+      Matcher failsWith(int status) => throwsA(
+        isA<DioException>().having(
+          (e) => e.response?.statusCode,
+          'status',
+          status,
+        ),
+      );
+      await expectLater(dio.post('/accounts'), failsWith(422));
+      await expectLater(dio.get('/goals'), failsWith(500));
+      expect(onUnauthCalls, 0);
+    },
+    timeout: const Timeout(Duration(seconds: 5)),
+  );
+
+  test('retries with the refreshed token', () async {
+    var access = 'old-access';
+    when(() => store.readAccess()).thenAnswer((_) async => access);
+    when(
+      () => store.write(any(), any()),
+    ).thenAnswer((call) async => access = call.positionalArguments[0]);
+    adapter
+      ..enqueue(401, {'detail': 'expired'})
+      ..enqueue(200, {'access': 'new-access', 'refresh': 'r2'})
+      ..enqueue(200, <Object>[]);
+
+    await dio.get('/accounts');
+
+    expect(adapter.requests.last.headers['Authorization'], 'Bearer new-access');
+  });
+
   // Regression: every path containing /auth/ was treated as public, so
   // /auth/me went out without a token and the startup session check always
   // failed. Found by the E2E suite.

@@ -18,7 +18,9 @@ class AccountRepository {
   /// Polled replacement for the old Supabase realtime stream.
   /// Emits the current account list immediately, then every 30 seconds.
   Stream<List<Account>> getAccountsStream() async* {
-    yield await getAccounts();
+    // Not `yield await`: that ends the stream when it fails, and with it the
+    // polling, so opening the tab offline broke it until the app was restarted.
+    yield* Stream.fromFuture(getAccounts());
     yield* Stream.periodic(
       const Duration(seconds: 30),
     ).asyncMap((_) => getAccounts());

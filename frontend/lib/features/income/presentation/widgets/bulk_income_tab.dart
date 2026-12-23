@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/widgets/linked_item_dropdown.dart';
 import '../../bloc/bulk_income_bloc.dart';
 import '../../../accounts/bloc/account_bloc.dart';
 import '../../../accounts/models/account.dart';
@@ -24,23 +25,8 @@ class _BulkIncomeTabState extends State<BulkIncomeTab> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<BulkIncomeBloc, BulkIncomeState>(
-      listener: (context, state) {
-        if (state.isSuccess) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Income saved successfully')),
-          );
-          Navigator.of(context).pop();
-        }
-        if (state.submissionError != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(state.submissionError!),
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-          );
-        }
-      },
+    // The result of saving is handled in BulkEntryScreen.
+    return BlocBuilder<BulkIncomeBloc, BulkIncomeState>(
       builder: (context, state) {
         return Form(
           key: _formKey,
@@ -150,11 +136,11 @@ class _BulkIncomeTabState extends State<BulkIncomeTab> {
                                       value: null,
                                       child: Text('No Account'),
                                     ),
-                                    ...accounts.map(
-                                      (a) => DropdownMenuItem(
-                                        value: a.id,
-                                        child: Text(a.name),
+                                    ...linkedItems(
+                                      items: accounts.map(
+                                        (a) => (id: a.id, name: a.name),
                                       ),
+                                      selected: row.accountId,
                                     ),
                                   ],
                                   onChanged: (val) =>
@@ -190,11 +176,11 @@ class _BulkIncomeTabState extends State<BulkIncomeTab> {
                                       value: null,
                                       child: Text('No Category'),
                                     ),
-                                    ...categories.map(
-                                      (c) => DropdownMenuItem(
-                                        value: c.id,
-                                        child: Text(c.name),
+                                    ...linkedItems(
+                                      items: categories.map(
+                                        (c) => (id: c.id, name: c.name),
                                       ),
+                                      selected: row.categoryId,
                                     ),
                                   ],
                                   onChanged: (val) =>

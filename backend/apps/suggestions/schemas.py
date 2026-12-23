@@ -9,7 +9,7 @@ SuggestionTarget = Literal["goal", "account"]
 
 
 class SuggestIn(Schema):
-    excess_funds: condecimal(max_digits=12, decimal_places=2)
+    excess_funds: condecimal(gt=0, max_digits=12, decimal_places=2)
 
 
 # --- What the app receives ---------------------------------------------------

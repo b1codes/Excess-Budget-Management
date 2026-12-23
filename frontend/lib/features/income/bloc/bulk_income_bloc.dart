@@ -52,6 +52,9 @@ class BulkIncomeBloc extends Bloc<BulkIncomeEvent, BulkIncomeState> {
     });
 
     on<SubmitBulkIncome>((event, emit) async {
+      // The button is only disabled on the next frame, so a double tap gets here
+      // twice and used to save every row twice.
+      if (state.isSubmitting) return;
       bool hasError = false;
       final validatedRows = state.rows.map((row) {
         if (row.amount == null || row.amount! <= 0) {

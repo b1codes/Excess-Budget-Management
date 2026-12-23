@@ -69,6 +69,24 @@ void main() {
         sub.cancel();
       });
     });
+
+    // Regression: a failed first request ended the stream.
+    test('keeps polling when the first request fails', () {
+      fakeAsync((async) {
+        api.enqueue(500, null);
+        api.enqueue(200, [budgetCategoryJson()]);
+        final events = <String>[];
+        final sub = repo.getBudgetCategoriesStream().listen(
+          (categories) => events.add('${categories.length} loaded'),
+          onError: (_) => events.add('error'),
+        );
+        async.elapse(const Duration(seconds: 1));
+        expect(events, ['error']);
+        async.elapse(const Duration(seconds: 30));
+        expect(events, ['error', '1 loaded']);
+        sub.cancel();
+      });
+    });
   });
 
   group('getExpenses', () {

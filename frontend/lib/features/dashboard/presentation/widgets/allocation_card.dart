@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/breakpoints.dart';
+import '../../../../core/navigation.dart';
 import '../../../../core/theme/refractive_glass.dart';
 import '../../../../core/theme/thermal_glow.dart';
 import '../../bloc/dashboard_bloc.dart';
@@ -26,6 +27,10 @@ class AllocationCard extends StatefulWidget {
 }
 
 class _AllocationCardState extends State<AllocationCard> {
+  /// The card stays up after accepting, so that the rest can be accepted too.
+  /// Without this, a double tap allocated the money twice.
+  bool _accepted = false;
+
   void _handleAccept(BuildContext context) {
     if (widget.allocation.type == 'goal') {
       final goal = widget.goals.firstWhere((g) => g.id == widget.allocation.id);
@@ -37,7 +42,8 @@ class _AllocationCardState extends State<AllocationCard> {
             goal: goal,
             amount: widget.allocation.amount,
             onConfirm: (distribution) {
-              Navigator.pop(context);
+              if (!context.popOnce()) return;
+              setState(() => _accepted = true);
               context.read<DashboardBloc>().add(
                 AcceptSuggestionRequested(
                   widget.allocation,
@@ -59,6 +65,8 @@ class _AllocationCardState extends State<AllocationCard> {
     }
 
     // Default fallback for accounts or flat goals
+    if (_accepted) return;
+    setState(() => _accepted = true);
     context.read<DashboardBloc>().add(
       AcceptSuggestionRequested(widget.allocation),
     );
@@ -197,7 +205,7 @@ class _AllocationCardState extends State<AllocationCard> {
                       width: double.infinity,
                       child: ThermalGlow(
                         borderRadius: 12,
-                        onTap: () => _handleAccept(context),
+                        onTap: _accepted ? null : () => _handleAccept(context),
                         child: Container(
                           constraints: const BoxConstraints(minHeight: 48),
                           decoration: BoxDecoration(
@@ -218,7 +226,7 @@ class _AllocationCardState extends State<AllocationCard> {
                               const SizedBox(width: 8),
                               Flexible(
                                 child: Text(
-                                  'Accept Suggestion',
+                                  _accepted ? 'Accepted' : 'Accept Suggestion',
                                   style: TextStyle(
                                     color: color,
                                     fontWeight: FontWeight.bold,

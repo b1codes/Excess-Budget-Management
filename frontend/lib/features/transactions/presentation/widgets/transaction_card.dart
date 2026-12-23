@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/widgets/trailing_amount.dart';
 import '../../../../core/theme/llc_theme.dart';
 import '../../../../core/theme/refractive_glass.dart';
 
@@ -82,7 +83,7 @@ class TransactionCard extends StatelessWidget {
                     ),
                 ],
               ),
-              trailing: Text(
+              trailing: TrailingAmount(
                 '$sign${formatCurrency.format(amount)}',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   color: statusColor,

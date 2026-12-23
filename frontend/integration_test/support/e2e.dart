@@ -32,6 +32,11 @@ void initE2e() {
   _binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 }
 
+/// Sends [data] to the driver, which saves it as build/e2e/report.json however
+/// the run ends. (What a test prints in the browser can't be seen outside it.)
+/// Encoded at the end, so it may still be added to.
+void reportToDriver(Map<String, dynamic> data) => _binding.reportData = data;
+
 int _emailCounter = 0;
 
 /// A fresh address per call. Every journey signs up its own user, so
@@ -43,7 +48,11 @@ String uniqueEmail(String tag) =>
 /// Like [testWidgets], but on failure it saves a screenshot (written by the
 /// driver to build/e2e/screenshots/) and prints the text on screen, so a CI
 /// failure can be read without rerunning it.
-void e2eTest(String description, Future<void> Function(WidgetTester) body) {
+void e2eTest(
+  String description,
+  Future<void> Function(WidgetTester) body, {
+  Duration timeout = const Duration(minutes: 3),
+}) {
   testWidgets(description, (tester) async {
     try {
       await body(tester);
@@ -58,7 +67,7 @@ void e2eTest(String description, Future<void> Function(WidgetTester) body) {
       }
       rethrow;
     }
-  }, timeout: const Timeout(Duration(minutes: 3)));
+  }, timeout: Timeout(timeout));
 }
 
 String _slug(String s) => s
