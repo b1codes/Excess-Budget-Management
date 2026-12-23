@@ -306,10 +306,12 @@ def _operations() -> list[str]:
 
 
 def test_every_operation_has_a_budget():
-    assert sorted(BUDGETS) == _operations(), (
-        "BUDGETS and the API's operations differ. Give each new endpoint a budget "
-        "(start from Budget() and the test will print what it costs)."
+    operations = set(_operations())
+    assert operations - set(BUDGETS) == set(), (
+        "These endpoints have no budget. Add them to BUDGETS with Budget(), and "
+        "test_costs_exactly_its_budget will print what they cost."
     )
+    assert set(BUDGETS) - operations == set(), "These endpoints no longer exist."
 
 
 CASES = [(name, budget) for name, budgets in BUDGETS.items() for budget in budgets]
