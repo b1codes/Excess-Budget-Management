@@ -203,6 +203,23 @@ def test_signup_refuses_an_existing_address_in_another_case(anon_api, user):
     assert r.status_code == 409
 
 
+def test_login_ignores_the_case_of_the_address(anon_api, user):
+    # Regression: signup said the account existed and a reset went through, but
+    # logging in still needed the address exactly as it was first typed.
+    r = anon_api.post("/auth/login", {"email": "ALICE@example.com", "password": "alicepass!"})
+    assert r.status_code == 200
+    assert r.json()["user"]["id"] == str(user.id)
+
+
+def test_login_uses_the_exact_address_when_a_case_variant_exists(anon_api, user):
+    # Such pairs can remain from before signup refused them.
+    variant = User.objects.create_user(email="ALICE@example.com", password="variantpass!")
+    for account, password in ((user, "alicepass!"), (variant, "variantpass!")):
+        r = _login(anon_api, account, password)
+        assert r.status_code == 200
+        assert r.json()["user"]["id"] == str(account.id)
+
+
 def test_simultaneous_signups_for_one_address_conflict(anon_api, user):
     # Both passed the lookup before either was saved: the constraint decides.
     with patch("apps.users.services.find_user_by_email", return_value=None):

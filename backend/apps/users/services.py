@@ -19,13 +19,11 @@ from .tokens import (
 
 
 def find_user_by_email(email: str) -> User | None:
-    """The account for an address, ignoring case (mail providers do too).
-
-    Accounts that differ only by case may exist from before signup refused
-    them, so an exact match wins.
-    """
-    matches = list(User.objects.filter(email__iexact=email).order_by("date_joined"))
-    return next((u for u in matches if u.email == email), matches[0] if matches else None)
+    """The account for an address, found the same way as when logging in."""
+    try:
+        return User.objects.get_by_natural_key(email)
+    except User.DoesNotExist:
+        return None
 
 
 def check_password_strength(password: str, user: User) -> None:
