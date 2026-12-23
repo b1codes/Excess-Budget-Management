@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from apps.common.firestore import get_client
 from apps.common.firestore_helpers import get_owned_or_404_fs
 from apps.common.money import to_cents, from_cents, normalize
-from apps.common.rollups import recompute_goal_from_accounts
+from apps.common.rollups import recompute_goals_from_accounts
 from .models import Account
 
 COLLECTION = "accounts"
@@ -69,10 +69,10 @@ def update_account(user, account_id, payload) -> Account:
 
     # Mirrors accounts/signals.py::_account_saved, which fires on every save()
     # (not just balance changes) since update_account never passes update_fields.
-    for link in (
+    links = (
         get_client().collection("goal_accounts").where("account_id", "==", str(account_id)).stream()
-    ):
-        recompute_goal_from_accounts(link.get("goal_id"))
+    )
+    recompute_goals_from_accounts([link.get("goal_id") for link in links])
 
     return _from_doc(doc_ref.get())
 
@@ -111,5 +111,4 @@ def delete_account(user, account_id) -> None:
 
     batch.commit()
 
-    for goal_id in affected_goal_ids:
-        recompute_goal_from_accounts(goal_id)
+    recompute_goals_from_accounts(affected_goal_ids)

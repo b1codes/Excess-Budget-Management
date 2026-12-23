@@ -1,4 +1,5 @@
 import uuid
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from google.cloud import firestore
 from apps.common.firestore import get_client
@@ -142,7 +143,8 @@ def update_allocation(user, allocation_id, payload) -> GoalAllocation:
     if updates:
         doc_ref.update(updates)
 
-    new_data = doc_ref.get().to_dict()
+    updated = doc_ref.get()
+    new_data = updated.to_dict()
     apply_allocation_effects(
         old=old_effect,
         new={
@@ -153,7 +155,7 @@ def update_allocation(user, allocation_id, payload) -> GoalAllocation:
         },
     )
 
-    return _from_doc(doc_ref.get())
+    return _from_doc(updated)
 
 
 def delete_allocation(user, allocation_id) -> None:
@@ -171,7 +173,8 @@ def delete_allocation(user, allocation_id) -> None:
     )
 
 
-def recent_allocation_summary(user, days: int = 30) -> dict:
+def recent_allocation_summary(user, days: int = 30, goals=None) -> dict:
+    """Pass the user's `goals` if they're already loaded, to not read them again."""
     since = datetime.now(timezone.utc) - timedelta(days=days)
     client = get_client()
     docs = (
@@ -181,15 +184,23 @@ def recent_allocation_summary(user, days: int = 30) -> dict:
         .stream()
     )
 
-    totals = {"savings": 0, "purchase": 0}
+    by_goal = Counter()
     for doc in docs:
         data = doc.to_dict()
-        goal_snapshot = client.collection("goals").document(data["goal_id"]).get()
-        if not goal_snapshot.exists:
-            continue
-        category = goal_snapshot.get("category")
+        by_goal[data["goal_id"]] += data["amount"]
+
+    if goals is None:
+        refs = [client.collection("goals").document(goal_id) for goal_id in by_goal]
+        found = client.get_all(refs) if refs else ()
+        categories = {goal.id: goal.get("category") for goal in found if goal.exists}
+    else:
+        categories = {str(goal.id): goal.category for goal in goals}
+
+    totals = {"savings": 0, "purchase": 0}
+    for goal_id, amount in by_goal.items():
+        category = categories.get(goal_id)
         if category in totals:
-            totals[category] += data["amount"]
+            totals[category] += amount
 
     return {
         "totalSavings": float(from_cents(totals["savings"])),

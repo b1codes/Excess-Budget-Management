@@ -7,7 +7,9 @@ from apps.common.rollups import (
     apply_allocation_effects,
     apply_expense_effects,
     recompute_goal_from_accounts,
+    recompute_goals_from_accounts,
     recompute_subgoal_parent,
+    restore_balances,
 )
 
 
@@ -69,3 +71,35 @@ def test_allocation_effects_skip_missing_subgoal_and_goal():
     assert not _doc("goals", "gone").exists
     # The account side still applies; only the missing targets are skipped.
     assert _doc("accounts", "acc").get("balance") == 90
+
+
+def test_recompute_several_goals_at_once():
+    _set("accounts", "a", {"balance": 40})
+    _set("accounts", "b", {"balance": 2})
+    for goal, account in [("g1", "a"), ("g1", "b"), ("g2", "a"), ("gone", "a")]:
+        _set("goal_accounts", f"{goal}_{account}", {"goal_id": goal, "account_id": account})
+    for goal in ("g1", "g2", "unlinked"):
+        _set("goals", goal, {"current_amount": 999})
+
+    recompute_goals_from_accounts(["g1", "g2", "gone", "unlinked", "g1"])
+
+    totals = {g: _doc("goals", g).get("current_amount") for g in ("g1", "g2", "unlinked")}
+    assert totals == {"g1": 42, "g2": 40, "unlinked": 0}
+    assert not _doc("goals", "gone").exists
+
+
+def test_restore_balances_adds_up_each_account():
+    _set("accounts", "a", {"balance": 100})
+    _set("accounts", "b", {"balance": 100})
+    _set("accounts", "untouched", {"balance": 100})
+    rows = [("a", 10), ("a", 5), ("b", -30), ("gone", 7), (None, 9), ("untouched", 0)]
+    for i, (account, amount) in enumerate(rows):
+        _set("expenses", str(i), {"account_id": account, "amount": amount})
+    batch = get_client().batch()
+
+    restore_balances(batch, get_client().collection("expenses").stream())
+    batch.commit()
+
+    balances = {a: _doc("accounts", a).get("balance") for a in ("a", "b", "untouched")}
+    assert balances == {"a": 115, "b": 70, "untouched": 100}
+    assert not _doc("accounts", "gone").exists

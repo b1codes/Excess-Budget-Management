@@ -113,7 +113,8 @@ def update_expense(user, expense_id, payload) -> Expense:
     if updates:
         doc_ref.update(updates)
 
-    new_data = doc_ref.get().to_dict()
+    updated = doc_ref.get()
+    new_data = updated.to_dict()
     apply_expense_effects(
         old=old_effect,
         new={
@@ -123,7 +124,7 @@ def update_expense(user, expense_id, payload) -> Expense:
         },
     )
 
-    return _from_doc(doc_ref.get())
+    return _from_doc(updated)
 
 
 def delete_expense(user, expense_id) -> None:

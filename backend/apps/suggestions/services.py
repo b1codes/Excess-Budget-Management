@@ -20,7 +20,8 @@ def gather_context(user) -> dict:
     ratio = float(profile.default_savings_ratio) if profile else 0.5
 
     goals = []
-    for g in with_children(user, list_goals(user)):
+    all_goals = with_children(user, list_goals(user))
+    for g in all_goals:
         goals.append(
             {
                 "id": str(g.id),
@@ -48,7 +49,7 @@ def gather_context(user) -> dict:
     return {
         "goals": goals,
         "accounts": accounts,
-        "recentAllocations": recent_allocation_summary(user),
+        "recentAllocations": recent_allocation_summary(user, goals=all_goals),
         "defaultSavingsRatio": ratio,
     }
 

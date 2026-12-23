@@ -203,7 +203,8 @@ def update_extra(user, extra_id, payload) -> ExtraIncome:
     if updates:
         doc_ref.update(updates)
 
-    new_data = doc_ref.get().to_dict()
+    updated = doc_ref.get()
+    new_data = updated.to_dict()
     apply_extra_income_effects(
         old=old_effect,
         new={
@@ -213,7 +214,7 @@ def update_extra(user, extra_id, payload) -> ExtraIncome:
         },
     )
 
-    return _extra_from_doc(doc_ref.get())
+    return _extra_from_doc(updated)
 
 
 def delete_extra(user, extra_id) -> None:
