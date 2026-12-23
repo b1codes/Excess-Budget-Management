@@ -347,6 +347,9 @@ catches it (unit, bloc, widget or contract), as well as the journey.
 [fvm](https://fvm.app) installed, the `make` targets use it automatically; otherwise
 they fall back to whatever `flutter` is on your `PATH`.
 
+**By hand.** What automation can't check, such as real devices and screen readers, is
+in [docs/manual-qa.md](docs/manual-qa.md).
+
 ---
 
 ## 🗺️ Roadmap
