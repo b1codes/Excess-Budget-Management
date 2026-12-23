@@ -42,8 +42,9 @@ class ModelSuggestion(Schema):
     type: SuggestionTarget
     id: str
     # No digit limit: models send floats like 33.333333333333336. Rounded to
-    # cents when resolved.
-    amount: condecimal(gt=0)
+    # cents when resolved, which also drops zeros: models list goals that get
+    # nothing.
+    amount: condecimal(ge=0)
     reason: str = ""
 
 

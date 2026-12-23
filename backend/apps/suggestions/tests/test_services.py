@@ -207,6 +207,18 @@ def test_amounts_are_rounded_to_cents_and_sub_cent_ones_dropped(api, make):
     assert body["totalAllocated"] == "33.33"
 
 
+def test_a_zero_amount_is_dropped_and_the_rest_kept(api, make):
+    # Regression: one goal listed with 0 made the whole reply a 502.
+    goal = make.goal()
+    other = make.goal(name="Other")
+    r, _ = _generate(api, _reply(_goal(goal["id"], 40), _goal(other["id"], 0)))
+
+    assert r.status_code == 200
+    body = r.json()
+    assert [(a["id"], a["amount"]) for a in body["allocations"]] == [(goal["id"], "40.00")]
+    assert body["totalAllocated"] == "40.00"
+
+
 def test_empty_suggestion_list_is_fine(api):
     r, _ = _generate(api, _reply())
     assert r.status_code == 200
@@ -256,7 +268,6 @@ def test_allocating_more_than_the_excess_is_a_502_and_not_persisted(api, user, m
         {"allocations": [{"type": "goal", "amount": 1}], "reasoning": "missing id"},
         {"allocations": [{"type": "fund", "id": "x", "amount": 1}], "reasoning": "bad type"},
         {"allocations": [{"type": "goal", "id": "x", "amount": -5}], "reasoning": "negative"},
-        {"allocations": [{"type": "goal", "id": "x", "amount": 0}], "reasoning": "zero"},
         {"allocations": [], "reasoning": None},
         # The old reply shape, from before the API matched the app.
         {"suggestions": [{"goalName": "Trip", "amount": 1}], "reasoning": "x"},
@@ -268,7 +279,6 @@ def test_allocating_more_than_the_excess_is_a_502_and_not_persisted(api, user, m
         "missing_id",
         "unknown_target_type",
         "negative_amount",
-        "zero_amount",
         "missing_reasoning",
         "old_shape",
         "array",
