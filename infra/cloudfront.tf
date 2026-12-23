@@ -30,6 +30,10 @@ resource "aws_cloudfront_distribution" "s3_distribution" {
       }
     }
 
+    # Off by default. Without it the app's code alone is a 3.4 MB download
+    # instead of 1 MB.
+    compress = true
+
     viewer_protocol_policy = "redirect-to-https"
     min_ttl                = 0
     default_ttl            = 3600
