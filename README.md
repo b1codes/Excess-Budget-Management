@@ -258,7 +258,8 @@ they give the same answer on every machine.
   It fails if 1% of all requests or 10% of one endpoint's fail, if the server falls
   behind, or if an endpoint's 95th percentile is over its limit: 250 ms for reads,
   400 ms for writes, 1500 ms for signing in. On a laptop the slowest were 42, 34 and
-  125 ms; the rest is room for GitHub's slower runners. The emulator isn't
+  125 ms; the rest is room for GitHub's slower runners. Other heavy work on the
+  machine or in Docker can fail it, so run it on its own. The emulator isn't
   Firestore, so this catches regressions but doesn't predict production speed. Rate
   limits are off, and suggestions are left out because they call Gemini.
 
