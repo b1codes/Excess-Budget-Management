@@ -178,7 +178,7 @@ to `main`, and on demand. Each area has its own job, and each one has a matching
 | Backend · lint | `ruff check` + `ruff format --check`, OpenAPI snapshot is current | `make lint format-check openapi-check` |
 | Backend · tests + coverage | pytest against the Firestore emulator, coverage gate | `make test-cov` (after `make up`) |
 | Frontend | `dart format`, `flutter analyze`, tests, coverage gate, web bundle budget, one monkey round | `make fe-check fe-test-cov bundle monkey` |
-| Widgetbook | generated catalog is current, format, analyze, use-case smoke and accessibility tests | `make wb-check` |
+| Widgetbook | generated catalog is current, format, analyze, use-case smoke and accessibility tests, golden images | `make wb-check goldens` |
 | Infra | `terraform fmt -check`, `validate` and `test` with AWS mocked (no credentials) | `make tf-check` |
 | Container | Dockerfile lint, misconfiguration scan (Dockerfile + Terraform), production image smoke test | `make iac-scan smoke-test container-smoke` |
 | E2E | critical user journeys in Chrome against the full stack | `make e2e` (no `make up` needed) |
@@ -305,6 +305,29 @@ they give the same answer on every machine.
 
 **Accessibility** is checked for every Widgetbook use case, so adding a widget to
 the catalog covers it. See `frontend/widgetbook/README.md`.
+
+**Visual regression.** CI draws every Widgetbook use case at phone and desktop size,
+light and dark, and compares it with the PNG in `frontend/widgetbook/test/goldens/`.
+A new use case is covered automatically, but needs its goldens committed.
+
+```bash
+make goldens                           # compare (needs Docker; slow the first time)
+make goldens-update                    # redraw only what changed, delete what's unused
+```
+
+When the comparison fails:
+
+1. Look at the `.expected`, `.actual` and `.diff` pictures: in
+   `frontend/widgetbook/build/goldens/`, or the `goldens` artifact of the CI run.
+   Changed pixels are magenta.
+2. If you didn't mean to change that, fix the code. If you did, run
+   `make goldens-update` and commit the PNGs in the same PR.
+3. Reviewers: GitHub shows changed PNGs side by side in "Files changed". Check that
+   each one is explained by the PR.
+
+Always update through `make`, which draws in a Linux container: macOS draws text
+differently, so plain `flutter test` skips the comparison there. Upgrading Flutter or
+a package can change many goldens at once; do that in a PR of its own.
 
 **Random input.** Every run has a seed, and logs what it did, so a failure can be
 replayed. Pull requests use fixed seeds; `.github/workflows/nightly-fuzz.yml` runs

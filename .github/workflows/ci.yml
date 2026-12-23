@@ -184,7 +184,7 @@ jobs:
           if-no-files-found: ignore
 
   widgetbook:
-    name: Widgetbook · codegen, analyze, smoke tests
+    name: Widgetbook · codegen, analyze, smoke tests, goldens
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -215,8 +215,17 @@ jobs:
       - name: flutter analyze
         run: flutter analyze
 
-      - name: Use-case smoke tests
+      - name: Use-case smoke tests and goldens
         run: flutter test
+
+      # Expected, actual and diff pictures. See "Visual regression" in README.md.
+      - name: Upload golden differences
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: goldens
+          path: frontend/widgetbook/build/goldens/
+          if-no-files-found: ignore
 
   e2e:
     name: E2E · journeys in Chrome against the full stack

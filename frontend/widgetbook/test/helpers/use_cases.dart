@@ -28,6 +28,7 @@ Future<void> pumpUseCase(
   Size size = const Size(390, 844),
   double textScale = 1,
   bool settle = true,
+  bool plainBackdrop = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -48,6 +49,7 @@ Future<void> pumpUseCase(
       directories: directories,
       addons: catalogAddons(
         initialScenario: scenario,
+        plainBackdrop: plainBackdrop,
         viewports: [Viewports.none],
       ),
     ),
