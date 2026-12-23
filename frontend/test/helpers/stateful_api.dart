@@ -163,6 +163,46 @@ class StatefulApi implements HttpClientAdapter {
     requests.clear();
   }
 
+  /// Fills the account with [n] of everything, for performance tests. The first
+  /// account and category have all the transactions, the first goal all the
+  /// subgoals and allocations.
+  void seedMany(int n) {
+    for (var i = 0; i < n; i++) {
+      _send('POST', '/accounts', {'name': 'Account $i', 'balance': '100.00'});
+      _send('POST', '/budget/categories', {
+        'name': 'Category $i',
+        'limit_amount': '400.00',
+      });
+      _send('POST', '/goals', {
+        'name': 'Goal $i',
+        'target_amount': '5000.00',
+        'type': 'short_term',
+      });
+      _send('POST', '/goals/${_goals.first['id']}/subgoals', {
+        'name': 'Subgoal $i',
+        'target_amount': '100.00',
+      });
+      _send('POST', '/expenses', {
+        'budget_category_id': _categories.first['id'],
+        'account_id': _accounts.first['id'],
+        'amount': '1.00',
+        'description': 'Expense $i',
+        'date': '2026-01-14',
+      });
+      _send('POST', '/income/extra', {
+        'amount': '1.00',
+        'description': 'Income $i',
+        'date_received': '2026-01-10',
+        'account_id': _accounts.first['id'],
+      });
+      _send('POST', '/allocations', {
+        'goal_id': _goals.first['id'],
+        'amount': '1.00',
+      });
+    }
+    requests.clear();
+  }
+
   /// Adds an account, a category, a goal and an expense called [name].
   void addNamed(String name) {
     final account = _send('POST', '/accounts', {
