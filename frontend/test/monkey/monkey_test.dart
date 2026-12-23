@@ -20,6 +20,7 @@ import 'package:frontend/features/auth/bloc/auth_state.dart';
 import '../../integration_test/support/e2e.dart' show screenText;
 import '../../integration_test/support/monkey.dart';
 import '../contract/openapi_contract.dart';
+import '../helpers/app_fonts.dart';
 import '../helpers/stateful_api.dart';
 import '../helpers/stateful_app.dart';
 
@@ -43,6 +44,8 @@ const _starts = {
 
 void main() {
   final contract = OpenApiContract.load();
+
+  setUpAll(loadAppFonts);
 
   for (final (index, MapEntry(key: name, value: path))
       in _starts.entries.indexed) {
@@ -108,6 +111,11 @@ void main() {
           await monkey.run(steps: _steps);
           await _expectRecovers(tester, api, app);
         });
+        expect(
+          monkey.overflows,
+          isEmpty,
+          reason: 'Some layouts were too small for their content',
+        );
       } catch (e) {
         _report(name, seed, monkey, '$e');
         rethrow;
@@ -115,13 +123,6 @@ void main() {
       if (monkey.flutterBugs.isNotEmpty) {
         // ignore: avoid_print
         print('Known Flutter bugs hit from $name: ${monkey.flutterBugs}');
-      }
-      if (monkey.overflows.isNotEmpty) {
-        // ignore: avoid_print
-        print(
-          'Overflows from $name (not failures, see Monkey.overflows):\n'
-          '${monkey.overflows.entries.map((e) => '  ${e.value}x ${e.key}').join('\n')}',
-        );
       }
     });
   }

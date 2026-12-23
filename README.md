@@ -295,8 +295,7 @@ A failing monkey session prints its last actions and the command to replay it, a
 saves the full list in `frontend/build/monkey/` (Chrome: `frontend/build/e2e/`).
 Fix what it found together with a small test that does just the steps that matter:
 `frontend/test/edge_cases/` for the app, `test_fuzz_regressions.py` for the API.
-Overflowing layouts are listed but don't fail the widget monkey, because the test
-font is much wider than the real one.
+The widget monkey uses the app's real fonts, and fails on overflowing layouts too.
 
 **End-to-end journeys.** `frontend/integration_test/` drives the real web app in
 Chrome against a production-like backend: Django under gunicorn with `DEBUG` off,

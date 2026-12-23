@@ -77,9 +77,8 @@ class Monkey {
   /// What happened, one line per action.
   final log = <String>[];
 
-  /// Overflowing layouts, by message. Kept apart from crashes because the
-  /// default test font draws every glyph as a wide square: with it, layouts
-  /// overflow that fit in the real font.
+  /// Overflowing layouts, by message. Kept apart from crashes so that one
+  /// doesn't end the session before the rest are found.
   final overflows = <String, int>{};
 
   /// Known Flutter bugs that were hit, with how often. Not failures.
@@ -144,17 +143,10 @@ class Monkey {
     if (message.contains('heroes.dart') && message.contains('manifest.')) {
       return find.byType(SnackBar, skipOffstage: false).evaluate().isNotEmpty;
     }
-    // Resizing the window under a full-screen page. The hidden page below is
-    // rebuilt for the new size but keeps its old width until it's shown again,
-    // so it can be a wide layout in a phone's width. Any tile that's really on
-    // screen and too narrow still fails.
-    if (message.contains('widget consumes the entire tile width')) {
-      return find
-          .byType(ListTile)
-          .evaluate()
-          .map((tile) => tile.renderObject)
-          .whereType<RenderBox>()
-          .every((box) => box.constraints.maxWidth > 200);
+    // A page transition while a text field's copy and paste menu is open. Only
+    // an assertion: release builds are fine.
+    if (message.contains('RenderBox.size accessed beyond')) {
+      return from('EditableTextState._handleContextMenuOnScroll');
     }
     // Two fingers on a date picker's OK and its calendar/keyboard switch.
     if (message.startsWith('Null check operator used on a null value')) {
