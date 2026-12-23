@@ -56,12 +56,17 @@ Future<StatefulApp> pumpStatefulApp(
   final tokens = InMemoryTokenStore();
   if (api.signedIn) await tokens.write('access-1', 'refresh-1');
   final deps = bootstrap(
-    dio: Dio(
-      BaseOptions(
-        baseUrl: 'http://test',
-        headers: {'Content-Type': 'application/json'},
-      ),
-    )..httpClientAdapter = api,
+    dio:
+        Dio(
+            BaseOptions(
+              baseUrl: 'http://test',
+              headers: {'Content-Type': 'application/json'},
+            ),
+          )
+          ..httpClientAdapter = api
+          // Dio's default decodes large responses in an isolate, which never
+          // answers under a widget test's fake clock.
+          ..transformer = SyncTransformer(),
     tokenStore: tokens,
   );
   await tester.pumpWidget(

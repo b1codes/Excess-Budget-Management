@@ -8,7 +8,7 @@ from apps.common.money import to_cents, from_cents, normalize
 from apps.common.rollups import (
     recompute_subgoal_parent,
     recompute_goal_from_accounts,
-    apply_allocation_effects,
+    restore_balances,
 )
 from apps.common.exceptions import NotFoundError
 from .models import Goal, Subgoal, GoalAccount
@@ -145,31 +145,20 @@ def delete_goal(user, goal_id) -> None:
     get_owned_or_404_fs(GOALS_COLLECTION, goal_id, user)
     client = get_client()
 
-    # Reverse the balance effect of every allocation tied to this goal before
-    # deleting it — mirrors Django's CASCADE + post_delete-signal behavior:
-    # deleting a Goal cascades to its GoalAllocations, restoring any debited
-    # account balance. (Updating this goal's own current_amount along the way
-    # is wasted work since the goal doc is deleted right after, but harmless.)
-    for alloc in client.collection("allocations").where("goal_id", "==", str(goal_id)).stream():
-        data = alloc.to_dict()
-        apply_allocation_effects(
-            old={
-                "account_id": data.get("account_id"),
-                "goal_id": data["goal_id"],
-                "sub_goal_id": data.get("sub_goal_id"),
-                "amount_cents": data["amount"],
-            },
-            new=None,
-        )
-
+    # Mirrors Django's CASCADE + post_delete-signal behavior: deleting a Goal
+    # deletes its GoalAllocations, restoring any debited account balance.
+    allocations = list(
+        client.collection("allocations").where("goal_id", "==", str(goal_id)).stream()
+    )
     batch = client.batch()
+    restore_balances(batch, allocations)
     for sub in client.collection(SUBGOALS_COLLECTION).where("goal_id", "==", str(goal_id)).stream():
         batch.delete(sub.reference)
     for link in (
         client.collection(GOAL_ACCOUNTS_COLLECTION).where("goal_id", "==", str(goal_id)).stream()
     ):
         batch.delete(link.reference)
-    for alloc in client.collection("allocations").where("goal_id", "==", str(goal_id)).stream():
+    for alloc in allocations:
         batch.delete(alloc.reference)
     batch.delete(client.collection(GOALS_COLLECTION).document(str(goal_id)))
 

@@ -177,7 +177,7 @@ to `main`, and on demand. Each area has its own job, and each one has a matching
 | --- | --- | --- |
 | Backend · lint | `ruff check` + `ruff format --check`, OpenAPI snapshot is current | `make lint format-check openapi-check` |
 | Backend · tests + coverage | pytest against the Firestore emulator, coverage gate | `make test-cov` (after `make up`) |
-| Frontend | `dart format`, `flutter analyze`, tests, coverage gate, one monkey round | `make fe-check fe-test-cov monkey` |
+| Frontend | `dart format`, `flutter analyze`, tests, coverage gate, web bundle budget, one monkey round | `make fe-check fe-test-cov bundle monkey` |
 | Widgetbook | generated catalog is current, format, analyze, use-case smoke and accessibility tests | `make wb-check` |
 | Infra | `terraform fmt -check`, `validate` and `test` with AWS mocked (no credentials) | `make tf-check` |
 | Container | Dockerfile lint, misconfiguration scan (Dockerfile + Terraform), production image smoke test | `make iac-scan smoke-test container-smoke` |
@@ -231,6 +231,37 @@ the emulator doesn't. So `conftest.py` checks every query that any backend test 
 against `firestore.indexes.json` and raises production's error. If a test fails with
 "The query requires an index", add the index it names. See
 `apps/common/tests/firestore_indexes.py`.
+
+**Performance.** The checks on pull requests count work instead of timing it, so
+they give the same answer on every machine.
+
+- **Query budgets** (in the backend tests): `test_query_budgets.py` runs every
+  endpoint on a small and a larger account. It must cost exactly its budget in
+  Firestore documents read and written, round trips and SQL queries. More usually
+  means a read inside a loop; if it costs less now, lower the budget. A new endpoint
+  needs an entry.
+- **Large data** (in the frontend tests): `test/performance/` opens the data-heavy
+  screens with 30 and 300 of everything. The larger account may not build more
+  widgets or send more requests. Passing doesn't prove that frames are fast: for
+  that, use `flutter run --profile` on a real device.
+- **Bundle size** (`make bundle`): what a browser downloads before the first screen,
+  compressed. Limits are in `frontend/tool/check_bundle.dart`.
+- **Load test** (`make load`, about 90 seconds; needs only Docker): k6 plays people
+  using the app against the production image, Postgres and the Firestore emulator.
+  `.github/workflows/nightly-load.yml` runs it for 5 minutes each night, or on demand
+  from Actions. Results and the API log land in `backend/build/load/`.
+
+  ```bash
+  make load DURATION=5m RATE=10   # visits a second, about 8 requests each
+  ```
+
+  It fails if 1% of all requests or 10% of one endpoint's fail, if the server falls
+  behind, or if an endpoint's 95th percentile is over its limit: 250 ms for reads,
+  400 ms for writes, 1500 ms for signing in. On a laptop the slowest were 42, 34 and
+  125 ms; the rest is room for GitHub's slower runners. Other heavy work on the
+  machine or in Docker can fail it, so run it on its own. The emulator isn't
+  Firestore, so this catches regressions but doesn't predict production speed. Rate
+  limits are off, and suggestions are left out because they call Gemini.
 
 **Infrastructure and deployment.**
 

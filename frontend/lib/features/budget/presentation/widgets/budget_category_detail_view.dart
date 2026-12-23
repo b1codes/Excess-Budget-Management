@@ -117,87 +117,107 @@ class BudgetCategoryDetailView extends StatelessWidget {
         ? (category.spentAmount / category.limitAmount).clamp(0.0, 1.0)
         : 0.0;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header info
-          Center(
+    // Slivers, so that only the transactions on screen are built: a busy
+    // category has hundreds.
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0),
+          sliver: SliverToBoxAdapter(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Hero(
-                  tag: 'category_icon_${category.id}',
-                  child: Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icon, color: color, size: 48),
+                // Header info
+                Center(
+                  child: Column(
+                    children: [
+                      Hero(
+                        tag: 'category_icon_${category.id}',
+                        child: Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: color.withValues(alpha: 0.1),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(icon, color: color, size: 48),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        category.name,
+                        style: Theme.of(context).textTheme.headlineMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ).asHeading(),
+                      Text(
+                        category.type == BudgetCategoryType.income
+                            ? 'Income Category'
+                            : 'Expense Category',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  category.name,
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ).asHeading(),
+                const SizedBox(height: 40),
+
+                // Progress Section
                 Text(
                   category.type == BudgetCategoryType.income
-                      ? 'Income Category'
-                      : 'Expense Category',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 40),
-
-          // Progress Section
-          Text(
-            category.type == BudgetCategoryType.income
-                ? 'Saving Progress'
-                : 'Budget Spending',
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-          ).asHeading(),
-          const SizedBox(height: 16),
-          _buildProgressCard(context, category, percent, color, formatCurrency),
-          const SizedBox(height: 40),
-
-          // Transactions Section
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Text(
-                  'Recent Transactions',
+                      ? 'Saving Progress'
+                      : 'Budget Spending',
                   style: Theme.of(
                     context,
                   ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                 ).asHeading(),
-              ),
-              if (state.isLoading)
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    semanticsLabel: 'Refreshing',
-                  ),
+                const SizedBox(height: 16),
+                _buildProgressCard(
+                  context,
+                  category,
+                  percent,
+                  color,
+                  formatCurrency,
                 ),
-            ],
+                const SizedBox(height: 40),
+
+                // Transactions Section
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'Recent Transactions',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ).asHeading(),
+                    ),
+                    if (state.isLoading)
+                      const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          semanticsLabel: 'Refreshing',
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
           ),
-          const SizedBox(height: 16),
-          _buildTransactionsList(context, state, formatCurrency),
-          const SizedBox(height: 40),
-        ],
-      ),
+        ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            24,
+            0,
+            24,
+            40 + MediaQuery.paddingOf(context).bottom,
+          ),
+          sliver: _buildTransactionsList(context, state, formatCurrency),
+        ),
+      ],
     );
   }
 
@@ -345,36 +365,36 @@ class BudgetCategoryDetailView extends StatelessWidget {
         : state.expenses;
 
     if (transactions.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.all(32),
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          children: [
-            Icon(
-              Icons.receipt_long_outlined,
-              size: 48,
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No transactions found for this category',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+      return SliverToBoxAdapter(
+        child: Container(
+          padding: const EdgeInsets.all(32),
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            children: [
+              Icon(
+                Icons.receipt_long_outlined,
+                size: 48,
+                color: Theme.of(context).colorScheme.outlineVariant,
               ),
-            ),
-          ],
+              const SizedBox(height: 16),
+              Text(
+                'No transactions found for this category',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
 
-    return ListView.separated(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
+    return SliverList.separated(
       itemCount: transactions.length,
       separatorBuilder: (context, index) => const Divider(height: 1),
       itemBuilder: (context, index) {

@@ -142,6 +142,13 @@ run "viewers_are_sent_to_https_and_can_only_read" {
   }
 }
 
+run "responses_are_compressed" {
+  assert {
+    condition     = aws_cloudfront_distribution.s3_distribution.default_cache_behavior[0].compress
+    error_message = "Set compress = true: uncompressed, the app is three times the download."
+  }
+}
+
 run "app_routes_are_served_by_index_html" {
   assert {
     condition = (
