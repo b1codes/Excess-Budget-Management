@@ -102,6 +102,30 @@ class _AllocationCardState extends State<AllocationCard> {
     // phone, or with large text, there's room to show everything.
     final inGrid = !context.isCompact && !context.hasLargeText;
     final maxNameLines = inGrid ? 1 : null;
+    final name = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
+            widget.allocation.name,
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+            maxLines: maxNameLines,
+            overflow: maxNameLines == null ? null : TextOverflow.ellipsis,
+          ),
+        ),
+        if (isCompleted) ...[
+          const SizedBox(width: 8),
+          Icon(
+            Icons.check_circle,
+            color: Theme.of(context).colorScheme.tertiary,
+            size: 16,
+            semanticLabel: 'Completed',
+          ),
+        ],
+      ],
+    );
     final maxReasonLines = inGrid ? 2 : null;
 
     return TweenAnimationBuilder<double>(
@@ -136,37 +160,12 @@ class _AllocationCardState extends State<AllocationCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  widget.allocation.name,
-                                  style: Theme.of(context).textTheme.titleLarge
-                                      ?.copyWith(fontWeight: FontWeight.bold),
-                                  maxLines: maxNameLines,
-                                  overflow: maxNameLines == null
-                                      ? null
-                                      : TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (isCompleted) ...[
-                                const SizedBox(width: 8),
-                                Icon(
-                                  Icons.check_circle,
-                                  color: Theme.of(context).colorScheme.tertiary,
-                                  size: 16,
-                                  semanticLabel: 'Completed',
-                                ),
-                              ],
-                            ],
+                    LayoutBuilder(
+                      builder: (context, header) {
+                        final amount = ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: header.maxWidth / (inGrid ? 2 : 1),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
@@ -181,8 +180,26 @@ class _AllocationCardState extends State<AllocationCard> {
                                   ),
                             ),
                           ),
-                        ),
-                      ],
+                        );
+                        if (inGrid) {
+                          return Row(
+                            children: [
+                              Expanded(child: name),
+                              const SizedBox(width: 8),
+                              amount,
+                            ],
+                          );
+                        }
+                        // The amount goes below a name that needs the room.
+                        return SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            spacing: 8,
+                            children: [name, amount],
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 4),
                     Text(
