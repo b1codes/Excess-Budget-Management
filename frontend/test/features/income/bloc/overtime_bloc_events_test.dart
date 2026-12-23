@@ -255,6 +255,40 @@ void main() {
     },
   );
 
+  // Regression: the projection sends the rates being edited, so typing 25 for
+  // the tax rate is refused. The error then stayed up after correcting it.
+  blocTest<OvertimeBloc, OvertimeState>(
+    'the error goes away once the value is corrected',
+    setUp: () =>
+        when(
+          () => income.getOvertimeProjection(
+            overtimeHoursPerWeek: any(named: 'overtimeHoursPerWeek'),
+            standardContribution: any(named: 'standardContribution'),
+            goalId: any(named: 'goalId'),
+            subgoalId: any(named: 'subgoalId'),
+            rates: any(named: 'rates'),
+          ),
+        ).thenAnswer((call) async {
+          final rates = call.namedArguments[#rates] as OvertimeSettings;
+          if (rates.estimatedTaxRate > 1) {
+            throw const ApiValidationException('tax rate must be 0..1');
+          }
+          return overtimeProjection();
+        }),
+    build: build,
+    seed: ready,
+    act: (b) async {
+      b.add(UpdateOvertimeSettingsField(estimatedTaxRate: 25));
+      await Future<void>.delayed(Duration.zero);
+      expect(b.state.errorMessage, contains('tax rate'));
+      b.add(UpdateOvertimeSettingsField(estimatedTaxRate: 0.25));
+    },
+    verify: (b) {
+      expect(b.state.errorMessage, isNull);
+      expect(b.state.projection, isNotNull);
+    },
+  );
+
   // Regression: projection requests ran concurrently and each one wrote its
   // result, so a slow response for an old slider value could replace the
   // projection for the current value.

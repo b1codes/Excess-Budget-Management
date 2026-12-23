@@ -139,7 +139,10 @@ class OvertimeBloc extends Bloc<OvertimeEvent, OvertimeState> {
     final request = ++_projectionRequest;
     bool isStale() => request != _projectionRequest;
 
-    emit(state.copyWith(isCalculating: true));
+    // The last error may be about a value that has been corrected since.
+    emit(
+      state.copyWith(isCalculating: true, errorMessage: const Wrapped(null)),
+    );
     try {
       final projection = await incomeRepository.getOvertimeProjection(
         overtimeHoursPerWeek: state.overtimeHoursPerWeek,
