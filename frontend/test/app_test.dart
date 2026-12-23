@@ -254,6 +254,13 @@ void main() {
       expect(authRedirect(authed, Uri.parse('/signup')), '/');
     });
 
+    test('lets everyone reset a password', () {
+      for (final s in [AuthUnauthenticated(), authed]) {
+        expect(authRedirect(s, Uri.parse('/forgot-password')), isNull);
+        expect(authRedirect(s, Uri.parse('/reset?token=x')), isNull);
+      }
+    });
+
     test('leaves signed-in users on app pages', () {
       expect(authRedirect(authed, Uri.parse('/accounts')), isNull);
       expect(authRedirect(authed, Uri.parse('/profile')), isNull);

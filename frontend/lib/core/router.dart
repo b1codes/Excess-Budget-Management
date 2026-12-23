@@ -5,7 +5,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../features/auth/bloc/auth_bloc.dart';
 import '../features/auth/bloc/auth_state.dart';
+import '../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
+import '../features/auth/presentation/screens/reset_password_screen.dart';
 import '../features/auth/presentation/screens/signup_screen.dart';
 import '../features/dashboard/presentation/screens/dashboard_screen.dart';
 import '../features/dashboard/presentation/screens/overview_tab.dart';
@@ -25,9 +27,12 @@ import '../features/income/repositories/income_repository.dart';
 import 'api/api_client.dart';
 
 /// Where to send the user for [uri] given the current [authState], or `null`
-/// to stay put. Signed-out users only see /login and /signup; signed-in users
-/// are bounced off those two pages to the dashboard.
+/// to stay put. Signed-out users only see /login, /signup and the password
+/// reset pages; signed-in users are bounced off the first two to the dashboard.
 String? authRedirect(AuthState authState, Uri uri) {
+  // For everyone: a reset link also has to work where you're still signed in.
+  if (uri.path == '/forgot-password' || uri.path == '/reset') return null;
+
   final isAuthenticated = authState is AuthAuthenticated;
   final isLoggingIn = uri.path == '/login' || uri.path == '/signup';
 
@@ -57,6 +62,19 @@ GoRouter createRouter(AuthBloc authBloc, {String initialLocation = '/'}) {
       GoRoute(
         path: '/signup',
         builder: (context, state) => const SignupScreen(),
+      ),
+      GoRoute(
+        path: '/forgot-password',
+        builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+      // The API emails links to this path (PASSWORD_RESET_URL_TEMPLATE).
+      GoRoute(
+        path: '/reset',
+        builder: (context, state) {
+          final token = state.uri.queryParameters['token'];
+          // Keyed, so that opening another link in the same tab starts over.
+          return ResetPasswordScreen(key: ValueKey(token), token: token);
+        },
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {

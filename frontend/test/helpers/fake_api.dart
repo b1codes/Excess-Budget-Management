@@ -38,6 +38,9 @@ class ScriptedAdapter implements HttpClientAdapter {
   /// `(status, body)`.
   (int, Object?) Function(RequestOptions options)? fallback;
 
+  /// Holds back every answer until this completes, to test the busy state.
+  Future<void>? hold;
+
   void enqueue(int status, [Object? body]) {
     _queue.add((status, body));
   }
@@ -57,6 +60,7 @@ class ScriptedAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(RecordedRequest(options));
+    if (hold != null) await hold;
     final Object next;
     if (_queue.isNotEmpty) {
       next = _queue.removeAt(0);

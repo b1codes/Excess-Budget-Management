@@ -190,8 +190,10 @@ STATIC_URL = "static/"
 # Email
 EMAIL_BACKEND = os.environ.get("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "no-reply@excess.local")
+# The web app's page. Its URLs have a "#", which also keeps the token out of
+# server logs.
 PASSWORD_RESET_URL_TEMPLATE = os.environ.get(
-    "PASSWORD_RESET_URL_TEMPLATE", "http://localhost:3000/reset?token={token}"
+    "PASSWORD_RESET_URL_TEMPLATE", "http://localhost:3000/#/reset?token={token}"
 )
 
 # JWT

@@ -52,15 +52,6 @@ void main() {
       ).called(1);
     });
 
-    testWidgets('forgot password explains it is not available yet', (
-      tester,
-    ) async {
-      await pumpForm(tester);
-      await tester.tap(find.text('Forgot Password?'));
-      await tester.pump();
-      expect(find.text('Forgot password not implemented yet'), findsOneWidget);
-    });
-
     testWidgets('renders and toggles password visibility', (tester) async {
       await pumpForm(tester);
       expect(find.byType(TextField), findsNWidgets(2));

@@ -180,6 +180,7 @@ class _FakeStore {
         'refresh': 'widgetbook-refresh',
         'user': _profile,
       },
+      ('POST', ['auth', 'password-reset', _]) => null,
       ('GET', ['auth', 'me']) => _profile,
       ('PATCH', ['auth', 'me']) => _profile..addAll(data),
 

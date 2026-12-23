@@ -432,6 +432,11 @@ class StatefulApi implements HttpClientAdapter {
         return signedIn
             ? (200, {'access': 'access-2', 'refresh': 'refresh-2'})
             : (401, _error('auth_error', 'Invalid or expired refresh token.'));
+      case ('POST', ['auth', 'password-reset', 'request']):
+        return (204, null);
+      case ('POST', ['auth', 'password-reset', 'confirm']):
+        signedIn = false;
+        return (204, null);
       case ('GET', ['auth', 'me']):
         return (200, _user);
       case ('PATCH', ['auth', 'me']):

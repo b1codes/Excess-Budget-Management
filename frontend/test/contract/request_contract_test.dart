@@ -472,6 +472,20 @@ void main() {
       ),
     );
 
+    test(
+      'password reset',
+      () => conforms(
+        () async {
+          await auth.requestPasswordReset('ada@example.com');
+          await auth.confirmPasswordReset('token', 'correct horse');
+        },
+        [
+          'POST /api/v1/auth/password-reset/request',
+          'POST /api/v1/auth/password-reset/confirm',
+        ],
+      ),
+    );
+
     test('an expired access token is refreshed, then retried', () async {
       when(
         () => api.tokenStore.readRefresh(),

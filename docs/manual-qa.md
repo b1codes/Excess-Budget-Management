@@ -16,6 +16,8 @@ automated, automate it and delete it from this list.
       reached
 - [ ] Android: the back button and back gesture close sheets and dialogs first,
       then go back a page
+- [ ] Forgot password: the reset link opens in the phone's browser, and the new
+      password then works in the app
 - [ ] Double-tap Save on a goal, an account and a bulk entry: each is saved once
 
 ## Accessibility
@@ -37,14 +39,21 @@ automated, automate it and delete it from this list.
       the console
 - [ ] Run the *Post-deploy smoke* workflow read-only, then once with the write
       journey
-- [ ] Open a page such as `/goals` directly, and refresh it: the same page opens
+- [ ] Open a page such as `/#/goals` directly, and refresh it: the same page opens
 - [ ] Filter expenses and income by account and by category, and open a goal's
       allocation history. A missing index only fails here, not in the emulator
 - [ ] Ask for suggestions once: a real answer from Gemini comes back
+- [ ] Reset a password: the email arrives (check spam too), its link opens the
+      "Set a New Password" page, and other devices are signed out
 - [ ] Sign in from two networks: rate limits count per visitor, not for everyone
       behind the proxy (`DJANGO_NUM_PROXIES`)
 
+- [ ] In the browser's network tab, `main.dart.js` has a `content-encoding` of `br` or
+      `gzip` (needs `terraform apply`)
+- [ ] Delete a category with expenses from two accounts, and a goal with allocations
+      from two accounts: each balance goes back up exactly once
+
 ## Once, after the test suites reach `main`
 
-- [ ] Start *Nightly fuzz* and *Security* by hand and check that every job passes.
+- [ ] Start *Nightly fuzz*, *Nightly load test* and *Security* by hand and check that every job passes.
       GitHub only offers and schedules them from the default branch

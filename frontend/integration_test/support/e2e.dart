@@ -284,6 +284,16 @@ class BackendProbe {
   }
 }
 
+/// The link in the latest email the backend sent to [email].
+Future<String> latestLinkTo(String email) async {
+  const mailbox = String.fromEnvironment('E2E_MAIL_URL');
+  final response = await Dio().get<String>(
+    '$mailbox/latest-link',
+    queryParameters: {'to': email},
+  );
+  return response.data!;
+}
+
 /// Waits until [read] returns a value [matches] accepts, polling the
 /// backend. Use after a UI action whose request runs in the background.
 Future<T> eventually<T>(

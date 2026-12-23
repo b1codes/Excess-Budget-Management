@@ -16,7 +16,8 @@
 #   E2E_HEADED=1          show the browser instead of running headless
 #   E2E_KEEP_STACK=1      leave the services and API running afterwards
 #   E2E_API_PORT, E2E_WEB_PORT, E2E_DB_PORT, E2E_FIRESTORE_PORT,
-#   E2E_DRIVER_PORT       override the default ports
+#   E2E_DRIVER_PORT, E2E_MAIL_PORT
+#                         override the default ports
 #   E2E_NAME              prefix for the container names (default excess-e2e),
 #                         to run beside another copy on other ports
 #   E2E_TARGET            the test to run (default integration_test/app_e2e_test.dart)
@@ -34,6 +35,7 @@ WEB_PORT="${E2E_WEB_PORT:-28001}"
 DB_PORT="${E2E_DB_PORT:-28432}"
 FIRESTORE_PORT="${E2E_FIRESTORE_PORT:-28080}"
 DRIVER_PORT="${E2E_DRIVER_PORT:-4444}"
+MAIL_PORT="${E2E_MAIL_PORT:-28025}"
 PROJECT=excess-budget-e2e
 DB_CONTAINER="${E2E_NAME:-excess-e2e}-db"
 FIRESTORE_CONTAINER="${E2E_NAME:-excess-e2e}-firestore"
@@ -143,6 +145,9 @@ export GOOGLE_CLOUD_PROJECT="$PROJECT"
 export CORS_ALLOWED_ORIGINS="http://localhost:$WEB_PORT"
 # No third-party services: journeys never reach Gemini.
 export GEMINI_API_KEY=""
+# Emails are printed to backend.log, where e2e_mail.py finds them.
+export EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend
+export PASSWORD_RESET_URL_TEMPLATE="http://localhost:$WEB_PORT/#/reset?token={token}"
 # Everything here speaks plain HTTP, directly to gunicorn.
 export DJANGO_SECURE_SSL=false DJANGO_NUM_PROXIES=0
 # Every journey signs up and in from this one address, far faster than a person.
@@ -162,6 +167,11 @@ log "Starting the API (:$API_PORT)"
 ) >"$out/backend.log" 2>&1 &
 pids+=($!)
 wait_for 60 "The API" curl -fsS "http://localhost:$API_PORT/api/v1/health"
+
+python3 "$frontend/tool/e2e_mail.py" "$MAIL_PORT" "$out/backend.log" \
+  "http://localhost:$WEB_PORT" >"$out/mail.log" 2>&1 &
+pids+=($!)
+wait_for 30 "The mailbox" curl -fsS "http://localhost:$MAIL_PORT/"
 
 # --- Chrome ---------------------------------------------------------------
 
@@ -185,6 +195,7 @@ cd "$frontend"
   --browser-name=chrome --driver-port="$DRIVER_PORT" "${headless[@]}" \
   --browser-dimension=1440x900 \
   --dart-define=API_BASE_URL="http://localhost:$API_PORT/api/v1" \
+  --dart-define=E2E_MAIL_URL="http://localhost:$MAIL_PORT" \
   "$@" 2>&1 | tee "$out/flutter-drive.log"
 
 # flutter drive's exit status isn't reliable on web; trust the result line.

@@ -21,7 +21,7 @@ PRODUCTION = {
     "DJANGO_NUM_PROXIES": "1",
     "CORS_ALLOWED_ORIGINS": "https://app.example.com",
     "EMAIL_BACKEND": "django.core.mail.backends.smtp.EmailBackend",
-    "PASSWORD_RESET_URL_TEMPLATE": "https://app.example.com/reset?token={token}",
+    "PASSWORD_RESET_URL_TEMPLATE": "https://app.example.com/#/reset?token={token}",
 }
 
 
@@ -140,7 +140,14 @@ def test_a_proper_production_environment_passes_every_check():
         ({"DJANGO_ALLOWED_HOSTS": ""}, "security.W020"),
         ({"CORS_ALLOWED_ORIGINS": "http://app.example.com"}, "common.W002"),
         ({"EMAIL_BACKEND": "django.core.mail.backends.console.EmailBackend"}, "common.W003"),
-        ({"PASSWORD_RESET_URL_TEMPLATE": "http://localhost:3000/r?token={token}"}, "common.W004"),
+        (
+            {"PASSWORD_RESET_URL_TEMPLATE": "http://localhost:3000/#/reset?token={token}"},
+            "common.W004",
+        ),
+        (
+            {"PASSWORD_RESET_URL_TEMPLATE": "https://app.example.com/reset?token={token}"},
+            "common.W006",
+        ),
         ({"THROTTLE_LOGIN": "off"}, "common.W005"),
         ({"DJANGO_SECURE_SSL": "false"}, "security.W008"),
         ({"DJANGO_DEBUG": "true"}, "security.W018"),

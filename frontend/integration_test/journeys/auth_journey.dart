@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/features/auth/presentation/screens/login_screen.dart';
 import 'package:frontend/features/auth/presentation/screens/signup_screen.dart';
 import 'package:frontend/features/dashboard/presentation/screens/overview_tab.dart';
+import 'package:go_router/go_router.dart';
 
 import '../support/e2e.dart';
 import '../support/flows.dart';
@@ -44,6 +45,48 @@ void authJourneys() {
       await tester.waitFor(find.byType(SnackBar));
       expect(find.byType(SignupScreen), findsOneWidget);
       expect(find.byType(OverviewTab), findsNothing);
+    });
+
+    e2eTest('a forgotten password is reset through the emailed link', (
+      tester,
+    ) async {
+      final email = uniqueEmail('forgot');
+      await BackendProbe.signUp(email, kPassword);
+      await E2eApp.launch(tester);
+
+      await tester.tapOn(find.text('Forgot Password?'));
+      await tester.fillField('Email', email);
+      await tester.tapOn(find.text('Send Link'));
+      await tester.waitFor(find.text('Check Your Email'));
+
+      // Opens the link as the browser would: the part after the "#" is the
+      // page to show.
+      final link = await latestLinkTo(email);
+      Future<void> openLink() async {
+        final context = tester.element(find.byType(Scaffold).first);
+        GoRouter.of(context).go(Uri.parse(link).fragment);
+        await tester.waitFor(find.text('Set a New Password'));
+      }
+
+      const newPassword = 'e2e-Brand-New-Horse-2';
+      await openLink();
+      await tester.fillField('Password', newPassword);
+      await tester.tapOn(find.text('Save Password'));
+      await tester.waitFor(find.text('Password Changed'));
+      await tester.tapOn(find.text('Log In'));
+
+      await submitLogin(tester, email, kPassword);
+      await tester.waitFor(find.text('Invalid email or password.'));
+
+      // The link works only once.
+      await openLink();
+      await tester.fillField('Password', kPassword);
+      await tester.tapOn(find.text('Save Password'));
+      await tester.waitFor(find.text('This Link No Longer Works'));
+      await tester.tapOn(find.text('Back to Login'));
+
+      await submitLogin(tester, email, newPassword);
+      await tester.waitFor(find.byType(OverviewTab), reason: 'after login');
     });
 
     e2eTest('the session survives an app restart', (tester) async {

@@ -205,6 +205,17 @@ final directories = <_widgetbook.WidgetbookNode>[
                 name: 'screens',
                 children: [
                   _widgetbook.WidgetbookComponent(
+                    name: 'ForgotPasswordScreen',
+                    useCases: [
+                      _widgetbook.WidgetbookUseCase(
+                        name: 'Screen',
+                        builder:
+                            _widgetbook_workspace_use_cases_features_auth_use_cases
+                                .forgotPasswordScreen,
+                      ),
+                    ],
+                  ),
+                  _widgetbook.WidgetbookComponent(
                     name: 'LoginScreen',
                     useCases: [
                       _widgetbook.WidgetbookUseCase(
@@ -223,6 +234,23 @@ final directories = <_widgetbook.WidgetbookNode>[
                         builder:
                             _widgetbook_workspace_use_cases_features_auth_use_cases
                                 .profileScreen,
+                      ),
+                    ],
+                  ),
+                  _widgetbook.WidgetbookComponent(
+                    name: 'ResetPasswordScreen',
+                    useCases: [
+                      _widgetbook.WidgetbookUseCase(
+                        name: 'Expired link',
+                        builder:
+                            _widgetbook_workspace_use_cases_features_auth_use_cases
+                                .resetPasswordExpiredLink,
+                      ),
+                      _widgetbook.WidgetbookUseCase(
+                        name: 'Screen',
+                        builder:
+                            _widgetbook_workspace_use_cases_features_auth_use_cases
+                                .resetPasswordScreen,
                       ),
                     ],
                   ),

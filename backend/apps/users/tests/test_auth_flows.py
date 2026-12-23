@@ -130,6 +130,8 @@ def test_reset_request_emails_a_working_link(anon_api, user):
 
     [message] = mail.outbox
     assert message.to == [user.email]
+    # The app's URLs have a "#". Without it, the link opened the login page.
+    assert "http://localhost:3000/#/reset?token=" in message.body
     token = message.body.split("token=")[1].split()[0]
     r = anon_api.post(
         "/auth/password-reset/confirm", {"token": token, "new_password": "brand-new-pass"}

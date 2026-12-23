@@ -110,15 +110,7 @@ class _LoginFormState extends State<LoginForm> {
                 child: TextButton(
                   onPressed: isLoading
                       ? null
-                      : () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Forgot password not implemented yet',
-                              ),
-                            ),
-                          );
-                        },
+                      : () => context.go('/forgot-password'),
                   child: const Text('Forgot Password?'),
                 ),
               ),

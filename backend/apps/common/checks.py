@@ -75,6 +75,14 @@ def check_password_reset(app_configs, **kwargs):
         problems.append(
             Warning("PASSWORD_RESET_URL_TEMPLATE isn't an https:// link.", id="common.W004")
         )
+    if "/#/reset?token={token}" not in settings.PASSWORD_RESET_URL_TEMPLATE:
+        problems.append(
+            Warning(
+                "PASSWORD_RESET_URL_TEMPLATE doesn't lead to the app's reset page, "
+                "<app address>/#/reset?token={token}.",
+                id="common.W006",
+            )
+        )
     return problems
 
 

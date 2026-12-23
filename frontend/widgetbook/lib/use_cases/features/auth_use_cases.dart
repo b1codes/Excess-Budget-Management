@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:frontend/core/theme/refractive_glass.dart';
+import 'package:frontend/features/auth/presentation/screens/forgot_password_screen.dart';
 import 'package:frontend/features/auth/presentation/screens/login_screen.dart';
 import 'package:frontend/features/auth/presentation/screens/profile_screen.dart';
+import 'package:frontend/features/auth/presentation/screens/reset_password_screen.dart';
 import 'package:frontend/features/auth/presentation/screens/signup_screen.dart';
 import 'package:frontend/features/auth/presentation/widgets/branding_panel.dart';
 import 'package:frontend/features/auth/presentation/widgets/login_form.dart';
@@ -24,6 +26,18 @@ Widget loginScreen(BuildContext context) => const LoginScreen();
 
 @widgetbook.UseCase(name: 'Screen', type: SignupScreen)
 Widget signupScreen(BuildContext context) => const SignupScreen();
+
+@widgetbook.UseCase(name: 'Screen', type: ForgotPasswordScreen)
+Widget forgotPasswordScreen(BuildContext context) =>
+    const ForgotPasswordScreen();
+
+@widgetbook.UseCase(name: 'Screen', type: ResetPasswordScreen)
+Widget resetPasswordScreen(BuildContext context) =>
+    const ResetPasswordScreen(token: 'token');
+
+@widgetbook.UseCase(name: 'Expired link', type: ResetPasswordScreen)
+Widget resetPasswordExpiredLink(BuildContext context) =>
+    const ResetPasswordScreen(token: null);
 
 @widgetbook.UseCase(name: 'Screen', type: ProfileScreen)
 Widget profileScreen(BuildContext context) => const ProfileScreen();

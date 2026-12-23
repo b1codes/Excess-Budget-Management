@@ -222,7 +222,7 @@ check-deploy:  ## Security: Django's deploy checks against example production se
 	  DJANGO_DEBUG=false DJANGO_ALLOWED_HOSTS=api.example.com DJANGO_NUM_PROXIES=1 \
 	  CORS_ALLOWED_ORIGINS=https://app.example.com \
 	  EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend \
-	  PASSWORD_RESET_URL_TEMPLATE='https://app.example.com/reset?token={token}' \
+	  PASSWORD_RESET_URL_TEMPLATE='https://app.example.com/#/reset?token={token}' \
 	  uv run python manage.py check --deploy --fail-level WARNING
 
 .PHONY: dast

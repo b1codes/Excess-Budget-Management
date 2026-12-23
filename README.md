@@ -95,9 +95,12 @@ curl http://localhost:8000/api/v1/health
 ```bash
 cd frontend
 flutter pub get
-flutter run -d chrome \
+flutter run -d chrome --web-port=3000 \
   --dart-define=API_BASE_URL=http://localhost:8000/api/v1
 ```
+
+Password reset emails aren't sent in development. The API prints them, with the
+link, to its log: `docker compose logs web`.
 
 ### 3. Infrastructure Setup
 ```bash
