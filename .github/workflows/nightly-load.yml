@@ -1,0 +1,56 @@
+name: Nightly load test
+
+# Realistic traffic against the production image, Postgres and the Firestore
+# emulator, all on the runner. Fails on errors and slow endpoints. The limits
+# are in backend/tool/load/load.js. Query and bundle budgets run in ci.yml.
+on:
+  schedule:
+    - cron: "47 6 * * *" # off the hour, when GitHub's queue is shorter
+  workflow_dispatch:
+    inputs:
+      duration:
+        description: "How long, such as 60s or 5m"
+        default: "5m"
+      rate:
+        description: "Visits a second (about 8 requests each)"
+        default: "5"
+
+concurrency:
+  group: nightly-load
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    name: Load test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Inputs only ever reach a shell as environment variables. load.sh checks them.
+      DURATION: ${{ inputs.duration || '5m' }}
+      RATE: ${{ inputs.rate || '5' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run the load test
+        run: backend/tool/load.sh
+
+      - name: Summary
+        if: always()
+        run: |
+          for file in summary.txt problems.txt; do
+            if [ -s "backend/build/load/$file" ]; then
+              sed 's/^/    /' "backend/build/load/$file" >> "$GITHUB_STEP_SUMMARY"
+              echo >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+      - name: Upload results and API log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: load-test
+          path: backend/build/load/
+          if-no-files-found: ignore
