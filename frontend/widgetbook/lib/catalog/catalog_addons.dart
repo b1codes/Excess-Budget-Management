@@ -24,13 +24,17 @@ final _lightTheme = WidgetbookTheme(name: 'LLC Light', data: LLCTheme.light());
 /// both), while alignment applies inside the routed page.
 List<WidgetbookAddon> catalogAddons({
   BackendScenario initialScenario = BackendScenario.populated,
+  bool plainBackdrop = false,
   List<ViewportData> viewports = catalogViewports,
 }) => [
   ViewportAddon(viewports),
   MaterialThemeAddon(themes: [_darkTheme, _lightTheme]),
   TextScaleAddon(min: 1.0, max: 2.0, divisions: 4),
   InspectorAddon(),
-  CatalogEnvironmentAddon(initialScenario: initialScenario),
+  CatalogEnvironmentAddon(
+    initialScenario: initialScenario,
+    plainBackdrop: plainBackdrop,
+  ),
   AlignmentAddon(),
 ];
 

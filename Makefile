@@ -136,6 +136,14 @@ wb-check:  ## Widgetbook: format check, analyze, and use-case smoke tests.
 	cd frontend/widgetbook && $(FLUTTER) analyze
 	cd frontend/widgetbook && $(FLUTTER) test
 
+.PHONY: goldens
+goldens:  ## Widgetbook: compare every use case with its golden image (in Docker).
+	frontend/tool/goldens.sh $(ARGS)
+
+.PHONY: goldens-update
+goldens-update:  ## Widgetbook: redraw the goldens that changed (in Docker).
+	frontend/tool/goldens.sh --update-goldens $(ARGS)
+
 .PHONY: e2e
 e2e:  ## E2E journeys in Chrome against the full stack (needs Docker, Chrome, uv).
 	FLUTTER="$(FLUTTER)" frontend/tool/e2e.sh $(ARGS)
@@ -216,7 +224,7 @@ dast:  ## Security: OWASP ZAP scan of a throwaway API (about 5 min, needs uv).
 # --- CI parity ------------------------------------------------------------
 
 .PHONY: ci
-ci: lint format-check openapi-check test-cov fe-check fe-test-cov monkey wb-check tf-check iac-scan smoke-test container-smoke security e2e  ## Run every CI check locally (needs `make up`).
+ci: lint format-check openapi-check test-cov fe-check fe-test-cov monkey wb-check goldens tf-check iac-scan smoke-test container-smoke security e2e  ## Run every CI check locally (needs `make up`).
 
 .PHONY: health
 health:  ## Hit the /health endpoint from the host.
