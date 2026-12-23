@@ -164,6 +164,12 @@ jobs:
           path: frontend/coverage/
           if-no-files-found: ignore
 
+      - name: Web bundle budget
+        run: |
+          set -o pipefail
+          tool/bundle.sh | tee "$RUNNER_TEMP/bundle.txt"
+          grep -E ' of |^TOTAL' "$RUNNER_TEMP/bundle.txt" | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
+
       # One round of random input with a fixed seed. The nightly run
       # (nightly-fuzz.yml) goes on for longer, with a new seed each time.
       - name: Monkey test

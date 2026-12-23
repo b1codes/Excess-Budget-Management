@@ -130,6 +130,10 @@ fe-test:  ## Frontend: run flutter tests (pass ARGS=... for extras).
 fe-test-cov:  ## Frontend: tests + coverage gate (MIN_COVERAGE=<n> to override).
 	cd frontend && FLUTTER="$(FLUTTER)" DART="$(DART)" tool/coverage.sh $(ARGS)
 
+.PHONY: bundle
+bundle:  ## Frontend: release web build + download size budget.
+	FLUTTER="$(FLUTTER)" DART="$(DART)" frontend/tool/bundle.sh
+
 .PHONY: wb-check
 wb-check:  ## Widgetbook: format check, analyze, and use-case smoke tests.
 	cd frontend/widgetbook && $(DART) format --output=none --set-exit-if-changed lib test
@@ -179,6 +183,10 @@ smoke:  ## Smoke-test a deployment, read-only: make smoke API_URL=... WEB_URL=..
 smoke-test:  ## Test the smoke test: each check must fail when what it guards breaks.
 	python3 -m unittest discover scripts/tests
 
+.PHONY: load
+load:  ## Load-test a throwaway production stack, about 90 s (DURATION=5m, RATE=<visits/s>).
+	$(if $(DURATION),DURATION="$(DURATION)") $(if $(RATE),RATE="$(RATE)") backend/tool/load.sh
+
 # --- Security -------------------------------------------------------------
 # .github/workflows/security.yml runs these. The scanners run in Docker.
 
@@ -216,7 +224,7 @@ dast:  ## Security: OWASP ZAP scan of a throwaway API (about 5 min, needs uv).
 # --- CI parity ------------------------------------------------------------
 
 .PHONY: ci
-ci: lint format-check openapi-check test-cov fe-check fe-test-cov monkey wb-check tf-check iac-scan smoke-test container-smoke security e2e  ## Run every CI check locally (needs `make up`).
+ci: lint format-check openapi-check test-cov fe-check fe-test-cov bundle monkey wb-check tf-check iac-scan smoke-test container-smoke security e2e  ## Run every CI check locally (needs `make up`).
 
 .PHONY: health
 health:  ## Hit the /health endpoint from the host.
