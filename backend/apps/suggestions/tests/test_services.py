@@ -213,6 +213,32 @@ def test_empty_suggestion_list_is_fine(api):
     assert r.json() == {"allocations": [], "totalAllocated": "0.00", "reasoning": "Because."}
 
 
+@pytest.mark.parametrize(
+    "excess,share,expected",
+    [
+        ("200.00", 200 / 3, ["66.66", "66.67", "66.67"]),
+        ("500.00", 166.67, ["166.66", "166.67", "166.67"]),  # rounded by the model
+        ("100.00", 100 / 6, ["16.66"] * 2 + ["16.67"] * 4),
+        ("0.02", 0.02 / 3, ["0.01", "0.01"]),
+    ],
+)
+def test_an_even_split_is_not_rounded_over_the_excess(api, make, excess, share, expected):
+    # Regression: the cents that rounding added made the whole reply a 502.
+    goals = [make.goal(name=f"Goal {n}") for n in range(round(float(excess) / share))]
+    r, _ = _generate(api, _reply(*(_goal(g["id"], share) for g in goals)), excess=excess)
+
+    assert r.status_code == 200
+    body = r.json()
+    assert sorted(a["amount"] for a in body["allocations"]) == expected
+    assert body["totalAllocated"] == excess
+
+
+def test_more_than_rounding_over_the_excess_is_a_502(api, make):
+    goals = [make.goal(name=f"Goal {n}") for n in range(3)]
+    r, _ = _generate(api, _reply(*(_goal(g["id"], 33.34) for g in goals)), excess="100.00")
+    assert r.status_code == 502
+
+
 def test_allocating_more_than_the_excess_is_a_502_and_not_persisted(api, user, make):
     goal = make.goal()
     r, _ = _generate(api, _reply(_goal(goal["id"], 60), _goal(goal["id"], 41)), excess="100.00")

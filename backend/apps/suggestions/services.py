@@ -11,6 +11,7 @@ from apps.common.firestore import get_client
 from apps.common.money import normalize, to_cents
 
 COLLECTION = "allocation_suggestions"
+CENT = Decimal("0.01")
 
 logger = logging.getLogger(__name__)
 
@@ -90,6 +91,20 @@ def call_gemini(prompt: str) -> dict:
         raise UpstreamError("Gemini call failed. Please try again later.") from e
 
 
+def _trim_rounding(allocations: list[dict], excess: Decimal) -> list[dict]:
+    """Take back the cents that rounding added to the total, from the largest amounts.
+
+    $200 over three goals is 66.67 each, 200.01 in all. Rounding adds at most half
+    a cent to an amount, so a total further over than that is left as it is.
+    """
+    over = sum(a["amount"] for a in allocations) - excess
+    if over <= len(allocations) * CENT / 2:
+        while over > 0:
+            max(allocations, key=lambda a: a["amount"])["amount"] -= CENT
+            over -= CENT
+    return [a for a in allocations if a["amount"] > 0]
+
+
 def _resolve(excess: Decimal, reply, ctx: dict) -> dict:
     """Turn the model's reply into a SuggestOut payload.
 
@@ -129,6 +144,7 @@ def _resolve(excess: Decimal, reply, ctx: dict) -> dict:
             }
         )
 
+    allocations = _trim_rounding(allocations, excess)
     total = sum((a["amount"] for a in allocations), Decimal("0.00"))
     if total > excess:
         raise UpstreamError(
