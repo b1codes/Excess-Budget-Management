@@ -335,6 +335,38 @@ void main() {
   });
 
   group('navigation', () {
+    // Regression: the list loaded once, so transactions added on another tab
+    // were missing from it until the app was restarted.
+    testWidgets('the ledger reloads when it is shown again', (tester) async {
+      signedIn = true;
+      var expenses = [expenseJson(description: 'Groceries')];
+      var income = [extraIncomeJson(description: 'Bonus')];
+      final answer = adapter.fallback!;
+      adapter.fallback = (o) => switch (o.path) {
+        '/expenses' => (200, expenses),
+        '/income/extra' => (200, income),
+        _ => answer(o),
+      };
+      await pumpApp(tester, size: const Size(1400, 1000));
+      Future<void> open(String label) async {
+        await tester.tap(find.text(label).last);
+        await tester.pumpAndSettle();
+      }
+
+      await open('Transactions');
+      await open('Income');
+      expect(find.text('Bonus'), findsOneWidget);
+
+      await open('Accounts');
+      expenses = [expenseJson(description: 'Cinema')];
+      income = [extraIncomeJson(description: 'Refund')];
+      await open('Transactions');
+      expect(find.text('Refund'), findsOneWidget);
+      await open('Expenses');
+      expect(find.text('Cinema'), findsOneWidget);
+      expect(find.text('Groceries'), findsNothing);
+    });
+
     Future<void> visitEveryTab(WidgetTester tester) async {
       for (final (label, marker) in [
         ('Transactions', 'Transactions Ledger'),

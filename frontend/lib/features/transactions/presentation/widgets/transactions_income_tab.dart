@@ -44,6 +44,8 @@ class TransactionsIncomeTab extends StatelessWidget {
               );
             },
             child: ListView.builder(
+              // Keeps the scroll position when the list reloads.
+              key: const PageStorageKey('transactions-income'),
               itemCount: income.length,
               itemBuilder: (context, index) {
                 final inc = income[index];

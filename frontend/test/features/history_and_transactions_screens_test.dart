@@ -1,5 +1,8 @@
 // Allocation history and the transactions ledger, driven through a fake API.
 
+import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/features/goals/bloc/allocation_history_bloc.dart';
@@ -84,6 +87,57 @@ void main() {
         wrapInScaffold: false,
       );
       await tester.pumpAndSettle();
+    }
+
+    // Regression: the row came back under the finished swipe, which crashed.
+    for (final (tab, list, title) in [
+      ('Expenses', 'GET /expenses', 'Groceries'),
+      ('Income', 'GET /income/extra', 'Bonus'),
+    ]) {
+      testWidgets('$tab: a reload during a delete leaves the row out', (
+        tester,
+      ) async {
+        api
+          ..route('GET /expenses', [expenseJson(description: 'Groceries')])
+          ..route('GET /income/extra', [extraIncomeJson(description: 'Bonus')]);
+        final shown = ValueNotifier(true);
+        addTearDown(shown.dispose);
+        await pumpHarness(
+          tester,
+          ValueListenableBuilder(
+            valueListenable: shown,
+            builder: (_, enabled, child) =>
+                TickerMode(enabled: enabled, child: child!),
+            child: const TransactionsScreen(),
+          ),
+          client: api.client,
+          wrapInScaffold: false,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(tab));
+        await tester.pumpAndSettle();
+
+        // The delete is stuck, so the server still lists the row.
+        final stuck = Completer<void>();
+        api.adapter.hold = stuck.future;
+        await tester.drag(find.text(title), const Offset(-1000, 0));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(api.last.method, 'DELETE');
+        expect(find.text(title), findsNothing);
+
+        api.adapter.hold = null;
+        shown.value = false;
+        await tester.pump();
+        shown.value = true;
+        await tester.pumpAndSettle();
+        expect(api.calls(list), hasLength(2));
+        expect(find.text(title), findsNothing);
+        expect(tester.takeException(), isNull);
+
+        stuck.complete();
+        await tester.pumpAndSettle();
+      });
     }
 
     testWidgets('lists expenses, then income on the second tab', (
