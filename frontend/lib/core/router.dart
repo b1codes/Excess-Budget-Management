@@ -46,9 +46,10 @@ String? authRedirect(AuthState authState, Uri uri) {
 /// change, so signing in, signing out and session expiry all navigate
 /// without each screen having to listen for them.
 GoRouter createRouter(AuthBloc authBloc, {String initialLocation = '/'}) {
-  return GoRouter(
+  final navigatorKey = GlobalKey<NavigatorState>();
+  final router = GoRouter(
     initialLocation: initialLocation,
-    navigatorKey: GlobalKey<NavigatorState>(),
+    navigatorKey: navigatorKey,
     refreshListenable: StreamListenable(authBloc.stream),
     redirect: (context, state) => authRedirect(authBloc.state, state.uri),
     routes: [
@@ -143,6 +144,15 @@ GoRouter createRouter(AuthBloc authBloc, {String initialLocation = '/'}) {
       ),
     ],
   );
+  // Regression: a dialog opened while one page was sliding away, just before
+  // going to another (say, the session expired), was never closed. It stayed
+  // out of sight below the new page, and a system back then removed the only
+  // page.
+  router.routerDelegate.addListener(
+    () =>
+        navigatorKey.currentState?.popUntil((route) => route.settings is Page),
+  );
+  return router;
 }
 
 /// Adapts a [Stream] to a [Listenable] for [GoRouter.refreshListenable].
