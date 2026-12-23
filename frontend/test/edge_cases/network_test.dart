@@ -277,7 +277,7 @@ void main() {
     api.expireAccessToken(thenGoOffline: true);
     app.go('/profile');
     await tester.settle();
-    expect(find.textContaining('Error loading profile'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(app.authBloc.state, isA<AuthAuthenticated>());
   });

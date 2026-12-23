@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/api/api_client.dart';
+import '../../../../core/widgets/load_error.dart';
 import '../../../../core/widgets/semantics_extensions.dart';
 import '../../bloc/auth_bloc.dart';
 import '../../bloc/auth_event.dart';
@@ -20,6 +21,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _nameController = TextEditingController();
   UserProfile? _profile;
   bool _isLoading = true;
+  String? _loadError;
   bool _isUploading = false;
 
   @override
@@ -35,6 +37,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
+  void _retry() {
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
+    _loadProfile();
+  }
+
   Future<void> _loadProfile() async {
     try {
       final profile = await _profileRepository.getProfile();
@@ -46,10 +56,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _isLoading = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Error loading profile: $e')));
+      setState(() {
+        _isLoading = false;
+        _loadError = '$e';
+      });
     }
   }
 
@@ -131,6 +141,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int _savingsPercent() =>
       ((_profile?.defaultSavingsRatio ?? 0.5) * 100).round();
 
+  Widget _logoutButton() => OutlinedButton(
+    onPressed: () => context.read<AuthBloc>().add(AuthLogoutRequested()),
+    style: OutlinedButton.styleFrom(
+      minimumSize: const Size.fromHeight(48),
+      foregroundColor: Theme.of(context).colorScheme.error,
+    ),
+    child: const Text('Logout'),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -138,6 +157,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
       body: _isLoading
           ? const Center(
               child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+            )
+          : _loadError != null
+          // Not the form: its blank fields would look like the saved profile.
+          ? Column(
+              children: [
+                Expanded(
+                  child: LoadError(message: _loadError!, onRetry: _retry),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(24.0),
+                  child: _logoutButton(),
+                ),
+              ],
             )
           : Center(
               child: ConstrainedBox(
@@ -263,15 +295,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 48),
-                      OutlinedButton(
-                        onPressed: () =>
-                            context.read<AuthBloc>().add(AuthLogoutRequested()),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(48),
-                          foregroundColor: Theme.of(context).colorScheme.error,
-                        ),
-                        child: const Text('Logout'),
-                      ),
+                      _logoutButton(),
                       const SizedBox(height: 24),
                     ],
                   ),

@@ -69,10 +69,20 @@ void main() {
     expect(find.text('20% Purchases / 80% Savings'), findsOneWidget);
   });
 
-  testWidgets('shows an error when the profile fails to load', (tester) async {
+  // Regression: it showed an empty form, as if the profile were blank.
+  testWidgets('offers a retry instead of a form when loading fails', (
+    tester,
+  ) async {
     api.route('GET /auth/me', {'detail': 'down'}, status: 500);
     await pump(tester);
-    expect(find.textContaining('Error loading profile'), findsOneWidget);
+    expect(find.textContaining('down'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
+    expect(find.text('Logout'), findsOneWidget);
+
+    api.route('GET /auth/me', userJson());
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextFormField, 'Test User'), findsOneWidget);
   });
 
   testWidgets('shows a spinner while loading', (tester) async {
