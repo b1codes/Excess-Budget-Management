@@ -211,6 +211,19 @@ def test_login_ignores_the_case_of_the_address(anon_api, user):
     assert r.json()["user"]["id"] == str(user.id)
 
 
+@pytest.mark.parametrize("lookalike", ["al\u0131ce@example.com", "alice@example.com".upper()])
+def test_an_address_only_finds_accounts_that_share_its_rate_limit(user, lookalike):
+    # Regression: Postgres matches a dotless i to "i" when ignoring case, but the
+    # limits count it as another address. SQLite doesn't, so stand in for Postgres.
+    everyone = User.objects.all()
+    with patch.object(type(User.objects), "filter", return_value=everyone):
+        if lookalike.lower() == user.email.lower():
+            assert User.objects.get_by_natural_key(lookalike) == user
+        else:
+            with pytest.raises(User.DoesNotExist):
+                User.objects.get_by_natural_key(lookalike)
+
+
 def test_login_uses_the_exact_address_when_a_case_variant_exists(anon_api, user):
     # Such pairs can remain from before signup refused them.
     variant = User.objects.create_user(email="ALICE@example.com", password="variantpass!")

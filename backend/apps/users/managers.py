@@ -10,8 +10,16 @@ class UserManager(BaseUserManager):
 
         Accounts that differ only by case may exist from before signup refused
         them, so an exact match wins.
+
+        Rate limits count by email.lower(). Postgres compares in upper case, where
+        "ı" (dotless i) is also an "I", so without the second check such
+        spellings would each get attempts of their own at the same account.
         """
-        matches = list(self.filter(email__iexact=email).order_by("date_joined"))
+        matches = [
+            u
+            for u in self.filter(email__iexact=email).order_by("date_joined")
+            if u.email.lower() == email.lower()
+        ]
         if not matches:
             raise self.model.DoesNotExist
         return next((u for u in matches if u.email == email), matches[0])
