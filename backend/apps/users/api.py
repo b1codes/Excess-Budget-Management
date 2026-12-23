@@ -1,5 +1,5 @@
 from ninja import Router
-from apps.common.throttling import Throttle
+from apps.common.throttling import Throttle, client_ip
 from config.auth import JWTAuth
 from .schemas import (
     SignupIn,
@@ -46,7 +46,7 @@ def signup(request, payload: SignupIn):
     summary="Email/password login",
 )
 def login(request, payload: LoginIn):
-    user = authenticate_user(payload.email, payload.password)
+    user = authenticate_user(payload.email, payload.password, ip=client_ip(request))
     tokens = issue_tokens(user)
     return 200, {"user": to_user_out(user), **tokens}
 

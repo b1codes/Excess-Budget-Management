@@ -68,14 +68,19 @@ def to_user_out(user: User) -> dict:
     }
 
 
-def authenticate_user(email: str, password: str) -> User:
-    # Per account as well as per IP (see the endpoint), against guessing spread
-    # over many addresses. Only failures count, so normal use never gets near it,
-    # and unknown emails count the same as known ones.
-    refuse_if_blocked("login_account", email.lower())
+def authenticate_user(email: str, password: str, *, ip: str) -> User:
+    # Per account as well as per IP (see the endpoint). One address is stopped
+    # early, without locking out the owner at another; the higher limit for the
+    # whole account is against guessing spread over many addresses. Only failures
+    # count, and unknown emails count the same as known ones.
+    account = email.lower()
+    limits = [("login_account_ip", f"{account}|{ip}"), ("login_account", account)]
+    for scope, ident in limits:
+        refuse_if_blocked(scope, ident)
     user = django_authenticate(username=email, password=password)
     if user is None:
-        record("login_account", email.lower())
+        for scope, ident in limits:
+            record(scope, ident)
         raise AuthError("Invalid email or password.")
     return user
 

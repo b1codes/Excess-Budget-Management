@@ -155,14 +155,34 @@ def test_guessing_one_account_from_many_ips_is_limited(limits, user):
     assert _login(_from_ip("192.0.2.9"), "someone-else@example.com").status_code == 401
 
 
+def test_one_address_cannot_lock_the_owner_out(limits, user):
+    # Regression: the only limit was for the whole account, so anyone who knew
+    # the email could keep its owner out.
+    limits(login_account_ip=Rate(2, 900), login_account=Rate(4, 900))
+    attacker, owner = _from_ip("192.0.2.1"), _from_ip("192.0.2.2")
+    statuses = [_login(attacker, user.email).status_code for _ in range(6)]
+    # Refused attempts don't count towards the account's own limit.
+    assert statuses == [401, 401, 429, 429, 429, 429]
+    # Case doesn't get around it.
+    assert _login(attacker, "Alice@Example.com").status_code == 429
+    assert _login(owner, user.email, "alicepass!").status_code == 200
+
+
+def test_one_address_alone_stays_under_the_account_limit():
+    rates = importlib.import_module("config.settings").THROTTLE_RATES
+    per_ip, account = rates["login_account_ip"], rates["login_account"]
+    assert per_ip.seconds == account.seconds
+    assert per_ip.limit < account.limit
+
+
 def test_successful_logins_do_not_count_against_the_account(limits, user):
-    limits(login_account=Rate(2, 900))
+    limits(login_account_ip=Rate(2, 900), login_account=Rate(2, 900))
     client = _from_ip("192.0.2.1")
     assert {_login(client, user.email, "alicepass!").status_code for _ in range(5)} == {200}
 
 
 def test_unknown_accounts_are_limited_like_real_ones(limits, user):
-    limits(login_account=Rate(2, 900))
+    limits(login_account_ip=Rate(2, 900))
     client = _from_ip("192.0.2.1")
     outcomes = {
         email: [_login(client, email).status_code for _ in range(3)]

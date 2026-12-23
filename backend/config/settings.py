@@ -142,8 +142,11 @@ CACHES = {
 # "<count>/<period>", e.g. 20/m or 20/15m, or "off". Per IP address unless noted.
 THROTTLE_RATES = {
     "login": env_rate("THROTTLE_LOGIN", "20/m"),
-    # Failed attempts per account, wherever they come from.
-    "login_account": env_rate("THROTTLE_LOGIN_ACCOUNT", "20/15m"),
+    # Failed attempts on one account from one IP address.
+    "login_account_ip": env_rate("THROTTLE_LOGIN_ACCOUNT_IP", "20/15m"),
+    # Failed attempts on one account, wherever they come from. Reaching it locks
+    # the owner out too, so it's out of reach of any single address.
+    "login_account": env_rate("THROTTLE_LOGIN_ACCOUNT", "100/15m"),
     "signup": env_rate("THROTTLE_SIGNUP", "10/h"),
     "refresh": env_rate("THROTTLE_REFRESH", "60/m"),
     "password_reset_request": env_rate("THROTTLE_PASSWORD_RESET_REQUEST", "10/h"),
