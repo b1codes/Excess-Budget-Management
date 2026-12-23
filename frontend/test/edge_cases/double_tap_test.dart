@@ -3,6 +3,8 @@
 //
 // All of these found real bugs, most of them through the monkey test.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -82,6 +84,27 @@ void main() {
         expect(find.byType(FloatingActionButton).hitTestable(), findsOneWidget);
       });
     }
+  });
+
+  // Regression: the account was created, then the second request's "already
+  // exists" error sent the new user back to the login screen.
+  testApp('signing up happens once', path: '/signup', signedIn: false, (
+    tester,
+    api,
+    app,
+  ) async {
+    await tester.enterText(find.byType(TextField).first, 'new@example.com');
+    await tester.enterText(find.byType(TextField).last, 'correct horse');
+    api.held = Completer();
+    final signUp = button('Sign Up');
+    // Within one frame, then again while the request is on its way.
+    await tester.tapTwice(signUp);
+    await tester.tapAndSettle(signUp);
+    api.held!.complete();
+    await tester.settle();
+
+    expect(api.count('POST', 'auth/signup'), 1);
+    expect(find.byTooltip('Allocation History'), findsOneWidget);
   });
 
   group('saving', () {

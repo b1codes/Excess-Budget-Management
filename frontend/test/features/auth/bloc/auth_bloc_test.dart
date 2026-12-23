@@ -106,6 +106,31 @@ void main() {
         const AuthError('Email already registered'),
       ],
     );
+
+    blocTest<AuthBloc, AuthState>(
+      'can be tried again after a failure',
+      setUp: () {
+        final answers = [
+          () async => throw const ApiNetworkException('Connection failed'),
+          () async => kProfile,
+        ];
+        when(
+          () => auth.signUp(any(), any()),
+        ).thenAnswer((_) => answers.removeAt(0)());
+      },
+      build: build,
+      act: (b) async {
+        b.add(const AuthSignupRequested('new@b.com', 'longpassword'));
+        await b.stream.firstWhere((state) => state is AuthError);
+        b.add(const AuthSignupRequested('new@b.com', 'longpassword'));
+      },
+      expect: () => [
+        AuthLoading(),
+        const AuthError('Connection failed'),
+        AuthLoading(),
+        const AuthAuthenticated(kProfile),
+      ],
+    );
   });
 
   blocTest<AuthBloc, AuthState>(
