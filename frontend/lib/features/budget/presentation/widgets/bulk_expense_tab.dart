@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/widgets/linked_item_dropdown.dart';
 import '../../bloc/budget_bloc.dart';
 import '../../bloc/bulk_expenses_bloc.dart';
 import '../../models/budget_category.dart';
 import '../../../accounts/bloc/account_bloc.dart';
 import '../../../accounts/models/account.dart';
+import '../../../../core/breakpoints.dart';
+import '../../../../core/widgets/field_pair.dart';
 import '../../../../core/utils/optional.dart';
 import '../../../../core/utils/validation_utils.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 
 class BulkExpenseTab extends StatefulWidget {
   const BulkExpenseTab({super.key});
@@ -21,23 +25,8 @@ class _BulkExpenseTabState extends State<BulkExpenseTab> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<BulkExpensesBloc, BulkExpensesState>(
-      listener: (context, state) {
-        if (state.isSuccess) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Expenses saved successfully')),
-          );
-          Navigator.of(context).pop();
-        }
-        if (state.submissionError != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(state.submissionError!),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      },
+    // The result of saving is handled in BulkEntryScreen.
+    return BlocBuilder<BulkExpensesBloc, BulkExpensesState>(
       builder: (context, state) {
         return Form(
           key: _formKey,
@@ -50,6 +39,10 @@ class _BulkExpenseTabState extends State<BulkExpenseTab> {
                   itemBuilder: (context, index) {
                     final row = state.rows[index];
                     return Card(
+                      // Key by row id: the fields use initialValue, so
+                      // without it, removing a row would leave the rows
+                      // below showing the removed row's text.
+                      key: ValueKey(row.id),
                       margin: const EdgeInsets.only(bottom: 16),
                       child: Padding(
                         padding: const EdgeInsets.all(16),
@@ -63,13 +56,14 @@ class _BulkExpenseTabState extends State<BulkExpenseTab> {
                                   style: Theme.of(
                                     context,
                                   ).textTheme.titleMedium,
-                                ),
+                                ).asHeading(),
                                 const Spacer(),
                                 IconButton(
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.delete_outline,
-                                    color: Colors.red,
+                                    color: Theme.of(context).colorScheme.error,
                                   ),
+                                  tooltip: 'Remove row',
                                   onPressed: () => context
                                       .read<BulkExpensesBloc>()
                                       .add(RemoveExpenseRow(row.id)),
@@ -77,71 +71,61 @@ class _BulkExpenseTabState extends State<BulkExpenseTab> {
                               ],
                             ),
                             const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextFormField(
-                                    initialValue: row.amount?.toString(),
-                                    decoration: const InputDecoration(
-                                      labelText: 'Amount',
-                                      prefixText: '\$',
+                            FieldPair(
+                              first: TextFormField(
+                                initialValue: row.amount?.toString(),
+                                decoration: const InputDecoration(
+                                  labelText: 'Amount',
+                                  prefixText: '\$',
+                                ),
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
                                     ),
-                                    keyboardType:
-                                        const TextInputType.numberWithOptions(
-                                          decimal: true,
+                                validator: ValidationUtils.validateAmount,
+                                onChanged: (val) =>
+                                    context.read<BulkExpensesBloc>().add(
+                                      UpdateExpenseRow(
+                                        rowId: row.id,
+                                        amount: Wrapped(double.tryParse(val)),
+                                      ),
+                                    ),
+                              ),
+                              second: BlocBuilder<BudgetBloc, BudgetState>(
+                                builder: (context, budgetState) {
+                                  List<BudgetCategory> categories = [];
+                                  if (budgetState is BudgetLoaded) {
+                                    categories = budgetState.categories;
+                                  }
+
+                                  return DropdownButtonFormField<String>(
+                                    isExpanded: true,
+                                    isDense: !context.hasLargeText,
+                                    initialValue: row.budgetCategoryId,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Category',
+                                    ),
+                                    validator: (val) =>
+                                        ValidationUtils.validateSelection(
+                                          val,
+                                          'Category',
                                         ),
-                                    validator: ValidationUtils.validateAmount,
+                                    items: linkedItems(
+                                      items: categories.map(
+                                        (c) => (id: c.id, name: c.name),
+                                      ),
+                                      selected: row.budgetCategoryId,
+                                    ),
                                     onChanged: (val) =>
                                         context.read<BulkExpensesBloc>().add(
                                           UpdateExpenseRow(
                                             rowId: row.id,
-                                            amount: Wrapped(
-                                              double.tryParse(val),
-                                            ),
+                                            budgetCategoryId: Wrapped(val),
                                           ),
                                         ),
-                                  ),
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: BlocBuilder<BudgetBloc, BudgetState>(
-                                    builder: (context, budgetState) {
-                                      List<BudgetCategory> categories = [];
-                                      if (budgetState is BudgetLoaded) {
-                                        categories = budgetState.categories;
-                                      }
-
-                                      return DropdownButtonFormField<String>(
-                                        initialValue: row.budgetCategoryId,
-                                        decoration: const InputDecoration(
-                                          labelText: 'Category',
-                                        ),
-                                        validator: (val) =>
-                                            ValidationUtils.validateSelection(
-                                              val,
-                                              'Category',
-                                            ),
-                                        items: categories
-                                            .map(
-                                              (c) => DropdownMenuItem(
-                                                value: c.id,
-                                                child: Text(c.name),
-                                              ),
-                                            )
-                                            .toList(),
-                                        onChanged: (val) => context
-                                            .read<BulkExpensesBloc>()
-                                            .add(
-                                              UpdateExpenseRow(
-                                                rowId: row.id,
-                                                budgetCategoryId: Wrapped(val),
-                                              ),
-                                            ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ],
+                                  );
+                                },
+                              ),
                             ),
                             const SizedBox(height: 8),
                             BlocBuilder<AccountBloc, AccountState>(
@@ -152,6 +136,8 @@ class _BulkExpenseTabState extends State<BulkExpenseTab> {
                                 }
 
                                 return DropdownButtonFormField<String>(
+                                  isExpanded: true,
+                                  isDense: !context.hasLargeText,
                                   initialValue: row.accountId,
                                   decoration: const InputDecoration(
                                     labelText: 'Account (Optional)',
@@ -160,17 +146,18 @@ class _BulkExpenseTabState extends State<BulkExpenseTab> {
                                     ),
                                     helperText:
                                         'Affects account balance if selected',
+                                    helperMaxLines: 3,
                                   ),
                                   items: [
                                     const DropdownMenuItem<String>(
                                       value: null,
                                       child: Text('No Account'),
                                     ),
-                                    ...accounts.map(
-                                      (a) => DropdownMenuItem(
-                                        value: a.id,
-                                        child: Text(a.name),
+                                    ...linkedItems(
+                                      items: accounts.map(
+                                        (a) => (id: a.id, name: a.name),
                                       ),
+                                      selected: row.accountId,
                                     ),
                                   ],
                                   onChanged: (val) =>
@@ -184,58 +171,51 @@ class _BulkExpenseTabState extends State<BulkExpenseTab> {
                               },
                             ),
                             const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextFormField(
-                                    initialValue: row.description,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Description',
-                                    ),
-                                    validator: (val) =>
-                                        ValidationUtils.validateRequired(
-                                          val,
-                                          'Description',
-                                        ),
-                                    onChanged: (val) =>
-                                        context.read<BulkExpensesBloc>().add(
-                                          UpdateExpenseRow(
-                                            rowId: row.id,
-                                            description: Wrapped(val),
-                                          ),
-                                        ),
-                                  ),
+                            FieldPair(
+                              first: TextFormField(
+                                initialValue: row.description,
+                                decoration: const InputDecoration(
+                                  labelText: 'Description',
                                 ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: InkWell(
-                                    onTap: () async {
-                                      final date = await showDatePicker(
-                                        context: context,
-                                        initialDate: row.date,
-                                        firstDate: DateTime(2000),
-                                        lastDate: DateTime(2100),
-                                      );
-                                      if (date != null && context.mounted) {
-                                        context.read<BulkExpensesBloc>().add(
-                                          UpdateExpenseRow(
-                                            rowId: row.id,
-                                            date: date,
-                                          ),
-                                        );
-                                      }
-                                    },
-                                    child: InputDecorator(
-                                      decoration: const InputDecoration(
-                                        labelText: 'Date',
-                                      ),
-                                      child: Text(
-                                        DateFormat.yMMMd().format(row.date),
+                                validator: (val) =>
+                                    ValidationUtils.validateRequired(
+                                      val,
+                                      'Description',
+                                    ),
+                                onChanged: (val) =>
+                                    context.read<BulkExpensesBloc>().add(
+                                      UpdateExpenseRow(
+                                        rowId: row.id,
+                                        description: Wrapped(val),
                                       ),
                                     ),
+                              ),
+                              second: InkWell(
+                                onTap: () async {
+                                  final date = await showDatePicker(
+                                    context: context,
+                                    initialDate: row.date,
+                                    firstDate: DateTime(2000),
+                                    lastDate: DateTime(2100),
+                                  );
+                                  if (date != null && context.mounted) {
+                                    context.read<BulkExpensesBloc>().add(
+                                      UpdateExpenseRow(
+                                        rowId: row.id,
+                                        date: date,
+                                      ),
+                                    );
+                                  }
+                                },
+                                child: InputDecorator(
+                                  decoration: const InputDecoration(
+                                    labelText: 'Date',
+                                  ),
+                                  child: Text(
+                                    DateFormat.yMMMd().format(row.date),
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
                             if (row.error != null)
                               Padding(
@@ -245,7 +225,7 @@ class _BulkExpenseTabState extends State<BulkExpenseTab> {
                                   style: TextStyle(
                                     color: Theme.of(context).colorScheme.error,
                                   ),
-                                ),
+                                ).asLiveRegion(),
                               ),
                           ],
                         ),
@@ -256,7 +236,10 @@ class _BulkExpenseTabState extends State<BulkExpenseTab> {
               ),
               Padding(
                 padding: const EdgeInsets.all(16.0),
-                child: Row(
+                child: OverflowBar(
+                  alignment: MainAxisAlignment.spaceBetween,
+                  overflowAlignment: OverflowBarAlignment.center,
+                  overflowSpacing: 8,
                   children: [
                     OutlinedButton.icon(
                       onPressed: () =>
@@ -264,7 +247,6 @@ class _BulkExpenseTabState extends State<BulkExpenseTab> {
                       icon: const Icon(Icons.add),
                       label: const Text('Add Row'),
                     ),
-                    const Spacer(),
                     FilledButton.icon(
                       onPressed: state.isSubmitting
                           ? null
@@ -279,7 +261,10 @@ class _BulkExpenseTabState extends State<BulkExpenseTab> {
                           ? const SizedBox(
                               width: 16,
                               height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                semanticsLabel: 'Saving',
+                              ),
                             )
                           : const Icon(Icons.save),
                       label: const Text('Save All Expenses'),

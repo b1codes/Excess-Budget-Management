@@ -1,0 +1,29 @@
+# Findings of `trivy config infra` that are accepted, and why. Trivy checks both
+# this directory and backend/Dockerfile in CI (`make iac-scan`); anything not
+# listed here fails the build. Delete an entry when its reason stops being true.
+misconfigurations:
+  - id: AWS-0010
+    paths: [cloudfront.tf]
+    statement: >-
+      CloudFront access logs need a second bucket with its own policy, retention
+      and cost. The site is static public files, and the API keeps its own logs.
+  - id: AWS-0011
+    paths: [cloudfront.tf]
+    statement: >-
+      A WAF has a fixed monthly cost. The distribution serves static files over
+      GET and HEAD only; the API, which takes input, isn't behind it.
+  - id: AWS-0089
+    paths: [s3.tf]
+    statement: >-
+      Only CloudFront can read the bucket (see the bucket policy), so S3 access
+      logs would only show CloudFront's cache misses.
+  - id: AWS-0090
+    paths: [s3.tf]
+    statement: >-
+      The bucket holds build output that can be rebuilt from any commit, so old
+      versions would only add storage cost.
+  - id: AWS-0132
+    paths: [s3.tf]
+    statement: >-
+      S3 already encrypts objects with its own keys (SSE-S3). A customer-managed
+      key adds cost and a key policy, to protect files that are served publicly.

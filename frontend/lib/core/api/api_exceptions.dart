@@ -5,6 +5,10 @@ sealed class ApiException implements Exception {
   const ApiException(this.code, this.message, [this.details]);
   @override
   String toString() => 'ApiException($code): $message';
+
+  /// What to show a person for [error], without the code that toString adds.
+  static String describe(Object error) =>
+      error is ApiException ? error.message : error.toString();
 }
 
 class ApiValidationException extends ApiException {
@@ -26,6 +30,12 @@ class ApiNotFoundException extends ApiException {
 
 class ApiConflictException extends ApiException {
   const ApiConflictException(String m, [Object? d]) : super('conflict', m, d);
+}
+
+/// 429: too many attempts. [message] says how long to wait.
+class ApiRateLimitedException extends ApiException {
+  const ApiRateLimitedException(String m, [Object? d])
+    : super('rate_limited', m, d);
 }
 
 class ApiUpstreamException extends ApiException {

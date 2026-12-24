@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:frontend/core/api/api_client.dart';
+import 'package:frontend/core/theme/llc_theme.dart';
 import 'package:frontend/core/theme/mesh_backdrop.dart';
 import 'package:frontend/features/accounts/bloc/account_bloc.dart';
 import 'package:frontend/features/accounts/repositories/account_repository.dart';
@@ -24,10 +25,15 @@ import '../fakes/fake_backend.dart';
 /// `MeshBackdrop` — backed by a [FakeBackend] whose [BackendScenario] is
 /// chosen from the Widgetbook settings panel.
 class CatalogEnvironmentAddon extends WidgetbookAddon<BackendScenario> {
-  CatalogEnvironmentAddon({this.initialScenario = BackendScenario.populated})
-    : super(name: 'Backend');
+  CatalogEnvironmentAddon({
+    this.initialScenario = BackendScenario.populated,
+    this.plainBackdrop = false,
+  }) : super(name: 'Backend');
 
   final BackendScenario initialScenario;
+
+  /// See [CatalogEnvironment.plainBackdrop].
+  final bool plainBackdrop;
 
   @override
   List<Field> get fields => [
@@ -57,6 +63,7 @@ class CatalogEnvironmentAddon extends WidgetbookAddon<BackendScenario> {
     return CatalogEnvironment(
       key: ValueKey('${setting.name}|$path'),
       scenario: setting,
+      plainBackdrop: plainBackdrop,
       child: child,
     );
   }
@@ -67,10 +74,15 @@ class CatalogEnvironment extends StatefulWidget {
   const CatalogEnvironment({
     super.key,
     required this.scenario,
+    this.plainBackdrop = false,
     required this.child,
   });
 
   final BackendScenario scenario;
+
+  /// Leaves the gradients out of [MeshBackdrop], keeping its base color. Their
+  /// dithering makes a screenshot several times as large.
+  final bool plainBackdrop;
   final Widget child;
 
   @override
@@ -143,8 +155,16 @@ class _CatalogEnvironmentState extends State<CatalogEnvironment> {
             // Follow whichever theme the Theme addon selected.
             theme: Theme.of(context),
             routerConfig: _router,
-            builder: (context, child) =>
-                MeshBackdrop(child: child ?? const SizedBox.shrink()),
+            builder: (context, child) {
+              final page = child ?? const SizedBox.shrink();
+              if (!widget.plainBackdrop) return MeshBackdrop(child: page);
+              return ColoredBox(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? LLCColors.voidBlack
+                    : LLCColors.mist,
+                child: page,
+              );
+            },
           ),
         ),
       ),

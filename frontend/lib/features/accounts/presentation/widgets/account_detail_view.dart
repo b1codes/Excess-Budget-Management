@@ -1,6 +1,10 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import '../../../../core/widgets/trailing_amount.dart';
+import '../../../../core/utils/validation_utils.dart';
+import '../../../../core/navigation.dart';
 import '../../../../features/budget/models/expense.dart';
 import '../../../../features/income/models/income.dart';
 import '../../bloc/account_bloc.dart';
@@ -9,6 +13,7 @@ import '../../bloc/account_detail_event.dart';
 import '../../bloc/account_detail_state.dart';
 import '../../models/account.dart';
 import '../../repositories/account_repository.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 
 class AccountForm extends StatefulWidget {
   final Account? account;
@@ -24,6 +29,7 @@ class AccountForm extends StatefulWidget {
 class _AccountFormState extends State<AccountForm> {
   late TextEditingController _nameController;
   late TextEditingController _balanceController;
+  String? _balanceError;
 
   @override
   void initState() {
@@ -51,10 +57,19 @@ class _AccountFormState extends State<AccountForm> {
   }
 
   void _save() {
+    // The second tap of a double tap, which would add the account twice.
+    if (!context.isTopRoute) return;
     final name = _nameController.text.trim();
-    final balance = double.tryParse(_balanceController.text.trim()) ?? 0.0;
+    final text = _balanceController.text.trim();
+    // Regression: anything unreadable, such as "1,250.00", was saved as 0.
+    final balance = text.isEmpty ? 0.0 : ValidationUtils.parseAmount(text);
+    setState(
+      () => _balanceError = balance == null
+          ? 'Enter an amount like 1250.00'
+          : null,
+    );
 
-    if (name.isNotEmpty) {
+    if (name.isNotEmpty && balance != null) {
       if (widget.account == null) {
         context.read<AccountBloc>().add(AddAccount(name, balance));
       } else {
@@ -83,10 +98,11 @@ class _AccountFormState extends State<AccountForm> {
         const SizedBox(height: 16),
         TextFormField(
           controller: _balanceController,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Balance',
-            border: OutlineInputBorder(),
+            border: const OutlineInputBorder(),
             prefixText: '\$',
+            errorText: _balanceError,
           ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
         ),
@@ -127,18 +143,37 @@ class AccountDetailView extends StatelessWidget {
       create: (context) =>
           AccountDetailBloc(repository: context.read<AccountRepository>())
             ..add(LoadAccountDetail(account)),
-      child: BlocBuilder<AccountDetailBloc, AccountDetailState>(
-        builder: (context, state) {
-          if (state.isLoading && state.account == null) {
-            return const Center(child: CircularProgressIndicator());
+      // Follow the saved account (edits from this view, or the list's poll)
+      // so the name, balance and transactions stay current. Skipped while
+      // editing so a poll doesn't throw away the user's changes.
+      child: BlocListener<AccountBloc, AccountState>(
+        listener: (context, accountState) {
+          if (accountState is! AccountLoaded) return;
+          final fresh = accountState.accounts
+              .where((a) => a.id == account.id)
+              .firstOrNull;
+          final detail = context.read<AccountDetailBloc>();
+          if (fresh != null &&
+              fresh != detail.state.account &&
+              !detail.state.isEditing) {
+            detail.add(LoadAccountDetail(fresh));
           }
-
-          if (state.isEditing) {
-            return _buildEditMode(context, state);
-          }
-
-          return _buildViewMode(context, state);
         },
+        child: BlocBuilder<AccountDetailBloc, AccountDetailState>(
+          builder: (context, state) {
+            if (state.isLoading && state.account == null) {
+              return const Center(
+                child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+              );
+            }
+
+            if (state.isEditing) {
+              return _buildEditMode(context, state);
+            }
+
+            return _buildViewMode(context, state);
+          },
+        ),
       ),
     );
   }
@@ -165,7 +200,7 @@ class AccountDetailView extends StatelessWidget {
   }
 
   Widget _buildEditMode(BuildContext context, AccountDetailState state) {
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(24.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,7 +208,7 @@ class AccountDetailView extends StatelessWidget {
           Text(
             'Edit Account',
             style: Theme.of(context).textTheme.headlineSmall,
-          ),
+          ).asHeading(),
           const SizedBox(height: 24),
           AccountForm(
             account: state.account ?? account,
@@ -209,11 +244,11 @@ class AccountDetailView extends StatelessWidget {
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
-              ),
+              ).asHeading(),
               Text(
                 'Personal Account',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.outline,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -232,7 +267,10 @@ class AccountDetailView extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             IconButton.outlined(
-              icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
+              icon: Icon(
+                Icons.delete_outline,
+                color: Theme.of(context).colorScheme.error,
+              ),
               onPressed: () => _showDeleteDialog(context, account),
               tooltip: 'Delete Account',
             ),
@@ -304,7 +342,7 @@ class AccountDetailView extends StatelessWidget {
           style: Theme.of(
             context,
           ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-        ),
+        ).asHeading(),
         const SizedBox(height: 16),
         if (transactions.isEmpty)
           Padding(
@@ -321,7 +359,7 @@ class AccountDetailView extends StatelessWidget {
                   Text(
                     'No transactions yet',
                     style: TextStyle(
-                      color: Theme.of(context).colorScheme.outline,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -347,8 +385,12 @@ class AccountDetailView extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 leading: CircleAvatar(
                   backgroundColor: isExpense
-                      ? Theme.of(context).colorScheme.error.withValues(alpha: 0.1)
-                      : Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.1),
+                      ? Theme.of(
+                          context,
+                        ).colorScheme.error.withValues(alpha: 0.1)
+                      : Theme.of(
+                          context,
+                        ).colorScheme.tertiary.withValues(alpha: 0.1),
                   child: Icon(
                     isExpense ? Icons.remove : Icons.add,
                     color: isExpense
@@ -363,7 +405,7 @@ class AccountDetailView extends StatelessWidget {
                       : (isExpense ? 'Expense' : 'Income'),
                 ),
                 subtitle: Text(DateFormat.yMMMd().format(date)),
-                trailing: Text(
+                trailing: TrailingAmount(
                   (isExpense ? '-' : '+') + format.format(amount),
                   style: TextStyle(
                     color: isExpense
@@ -388,13 +430,13 @@ class AccountDetailView extends StatelessWidget {
           style: Theme.of(
             context,
           ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-        ),
+        ).asHeading(),
         const SizedBox(height: 16),
         _buildTimelineItem(
           context,
           'Current Balance',
           'Current state of the account',
-          DateFormat.yMMMd().format(DateTime.now()),
+          DateFormat.yMMMd().format(clock.now()),
           isLast: false,
           icon: Icons.account_balance_wallet_outlined,
         ),
@@ -455,14 +497,16 @@ class AccountDetailView extends StatelessWidget {
                     child: Text(
                       title,
                       style: const TextStyle(fontWeight: FontWeight.bold),
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    date,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.outline,
+                  Flexible(
+                    child: Text(
+                      date,
+                      textAlign: TextAlign.end,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],
@@ -470,7 +514,7 @@ class AccountDetailView extends StatelessWidget {
               Text(
                 subtitle,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.outline,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: 24),
@@ -490,13 +534,13 @@ class AccountDetailView extends StatelessWidget {
         content: Text('Are you sure you want to delete "${account.name}"?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => context.popOnce(),
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () {
+              if (!context.popOnce()) return;
               accountBloc.add(DeleteAccount(account.id));
-              Navigator.pop(context);
               onDelete?.call();
             },
             child: Text(

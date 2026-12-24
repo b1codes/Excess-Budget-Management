@@ -2,15 +2,45 @@ from django.conf import settings
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.contrib.auth import authenticate as django_authenticate
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from ninja_jwt.tokens import RefreshToken
 from ninja_jwt.exceptions import TokenError
 from .models import User, Profile
-from apps.common.exceptions import AuthError, ConflictError
-from .tokens import make_reset_token, parse_reset_token
+from apps.common.exceptions import AppError, AuthError, ConflictError
+from apps.common.throttling import enforce, record, refuse_if_blocked
+from .tokens import (
+    SESSION_CLAIM,
+    make_reset_token,
+    matches_password,
+    parse_reset_token,
+    password_fingerprint,
+)
+
+
+def find_user_by_email(email: str) -> User | None:
+    """The account for an address, found the same way as when logging in."""
+    try:
+        return User.objects.get_by_natural_key(email)
+    except User.DoesNotExist:
+        return None
+
+
+def check_password_strength(password: str, user: User) -> None:
+    """Apply AUTH_PASSWORD_VALIDATORS, which Django only runs in its own forms."""
+    try:
+        validate_password(password, user)
+    except ValidationError as e:
+        raise AppError(" ".join(e.messages), code="weak_password") from e
 
 
 @transaction.atomic
 def create_user(email: str, password: str) -> User:
+    check_password_strength(password, User(email=email))
+    # The unique constraint is case-sensitive, but the same address in another
+    # case is the same mailbox, and would make password resets ambiguous.
+    if find_user_by_email(email):
+        raise ConflictError("A user with this email already exists.")
     try:
         user = User.objects.create_user(email=email, password=password)
     except IntegrityError as e:
@@ -21,6 +51,8 @@ def create_user(email: str, password: str) -> User:
 
 def issue_tokens(user: User) -> dict:
     refresh = RefreshToken.for_user(user)
+    # Copied to the access token too.
+    refresh[SESSION_CLAIM] = password_fingerprint(user)
     return {"access": str(refresh.access_token), "refresh": str(refresh)}
 
 
@@ -36,9 +68,19 @@ def to_user_out(user: User) -> dict:
     }
 
 
-def authenticate_user(email: str, password: str) -> User:
+def authenticate_user(email: str, password: str, *, ip: str) -> User:
+    # Per account as well as per IP (see the endpoint). One address is stopped
+    # early, without locking out the owner at another; the higher limit for the
+    # whole account is against guessing spread over many addresses. Only failures
+    # count, and unknown emails count the same as known ones.
+    account = email.lower()
+    limits = [("login_account_ip", f"{account}|{ip}"), ("login_account", account)]
+    for scope, ident in limits:
+        refuse_if_blocked(scope, ident)
     user = django_authenticate(username=email, password=password)
     if user is None:
+        for scope, ident in limits:
+            record(scope, ident)
         raise AuthError("Invalid email or password.")
     return user
 
@@ -49,17 +91,18 @@ def refresh_tokens(refresh_token_str: str) -> dict:
     except TokenError as e:
         raise AuthError("Invalid or expired refresh token.") from e
     user = User.objects.filter(id=token["user_id"], is_active=True).first()
-    if user is None:
+    if user is None or not matches_password(user, token.get(SESSION_CLAIM)):
         raise AuthError("Invalid or expired refresh token.")
-    new_token = RefreshToken.for_user(user)
-    return {"access": str(new_token.access_token), "refresh": str(new_token)}
+    return issue_tokens(user)
 
 
 def request_password_reset(email: str) -> None:
-    user = User.objects.filter(email__iexact=email).first()
-    if user is None:
+    # Before the lookup, so a 429 doesn't reveal whether the account exists.
+    enforce("password_reset_account", email.lower())
+    user = find_user_by_email(email)
+    if user is None or not user.is_active:
         return  # silent success — don't leak account existence
-    token = make_reset_token(user.id)
+    token = make_reset_token(user)
     link = settings.PASSWORD_RESET_URL_TEMPLATE.format(token=token)
     send_mail(
         subject="Reset your Excess Budget password",
@@ -71,67 +114,9 @@ def request_password_reset(email: str) -> None:
 
 def confirm_password_reset(token: str, new_password: str) -> None:
     try:
-        user_id = parse_reset_token(token)
+        user = parse_reset_token(token)
     except ValueError as e:
         raise AuthError("Invalid or expired reset token.") from e
-    user = User.objects.filter(id=user_id).first()
-    if user is None:
-        raise AuthError("Invalid or expired reset token.")
+    check_password_strength(new_password, user)
     user.set_password(new_password)
     user.save(update_fields=["password"])
-
-
-def authenticate_auth0_token(token: str) -> User:
-    import jwt
-    try:
-        domain = getattr(settings, "AUTH0_DOMAIN", "")
-        audience = getattr(settings, "AUTH0_AUDIENCE", "")
-        
-        if domain and not settings.DEBUG:
-            from jwt import PyJWKClient
-            jwks_url = f"https://{domain}/.well-known/jwks.json"
-            jwks_client = PyJWKClient(jwks_url)
-            signing_key = jwks_client.get_signing_key_from_jwt(token)
-            payload = jwt.decode(
-                token,
-                signing_key.key,
-                algorithms=["RS256"],
-                audience=audience,
-                issuer=f"https://{domain}/"
-            )
-        else:
-            try:
-                payload = jwt.decode(token, settings.SECRET_KEY, algorithms=["HS256"])
-            except Exception:
-                payload = jwt.decode(token, options={"verify_signature": False})
-                
-    except Exception as e:
-        raise AuthError(f"Invalid Auth0 token: {str(e)}")
-        
-    email = payload.get("email")
-    if not email:
-        raise AuthError("Auth0 token does not contain an email address.")
-        
-    name = payload.get("name") or payload.get("nickname") or ""
-    picture = payload.get("picture") or ""
-    
-    with transaction.atomic():
-        user, created = User.objects.get_or_create(email=email)
-        if created:
-            user.set_unusable_password()
-            user.save()
-            Profile.objects.create(user=user, full_name=name, avatar_url=picture)
-        else:
-            profile, _ = Profile.objects.get_or_create(user=user)
-            updated = False
-            if not profile.full_name and name:
-                profile.full_name = name
-                updated = True
-            if not profile.avatar_url and picture:
-                profile.avatar_url = picture
-                updated = True
-            if updated:
-                profile.save()
-                
-    return user
-

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/navigation.dart';
 import '../../../../core/breakpoints.dart';
 import '../../../../core/widgets/master_detail_layout.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 import '../../bloc/account_bloc.dart';
 import '../../models/account.dart';
 import '../widgets/account_card.dart';
@@ -32,8 +34,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
           content: SingleChildScrollView(
             child: AccountForm(
               account: account,
-              onSaved: () => Navigator.pop(context),
-              onCancel: () => Navigator.pop(context),
+              onSaved: () => context.popOnce(),
+              onCancel: () => context.popOnce(),
             ),
           ),
         );
@@ -54,7 +56,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           ),
           child: AccountDetailView(
             account: account,
-            onDelete: () => Navigator.pop(context),
+            onDelete: () => context.popOnce(),
           ),
         ),
       );
@@ -84,9 +86,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
           master: BlocBuilder<AccountBloc, AccountState>(
             builder: (context, state) {
               if (state is AccountLoading) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(
+                  child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+                );
               } else if (state is AccountError) {
-                return Center(child: Text('Error: ${state.message}'));
+                return Center(
+                  child: Text('Error: ${state.message}').asLiveRegion(),
+                );
               } else if (state is AccountLoaded) {
                 if (state.accounts.isEmpty) {
                   return const Center(
@@ -125,7 +131,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
         ),
       ),
       floatingActionButton: FloatingActionButton(
+        // The tab shell keeps every visited tab mounted, so each tab's FAB
+        // needs its own hero tag or route transitions find duplicates.
+        heroTag: 'accounts_fab',
         onPressed: () => _showAccountDialog(),
+        tooltip: 'Add Account',
         child: const Icon(Icons.add),
       ),
     );

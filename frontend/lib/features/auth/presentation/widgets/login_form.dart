@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../bloc/auth_bloc.dart';
 import '../../bloc/auth_event.dart';
 import '../../bloc/auth_state.dart';
-import 'auth0_mock_sheet.dart';
+import '../../../../core/widgets/semantics_extensions.dart';
 
 class LoginForm extends StatefulWidget {
   const LoginForm({super.key});
@@ -37,21 +37,6 @@ class _LoginFormState extends State<LoginForm> {
     );
   }
 
-  void _loginWithAuth0() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (BuildContext context) {
-        return Auth0MockSheet(
-          onLogin: (token) {
-            context.read<AuthBloc>().add(AuthAuth0LoginRequested(token));
-          },
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<AuthBloc, AuthState>(
@@ -69,13 +54,13 @@ class _LoginFormState extends State<LoginForm> {
                   fontWeight: FontWeight.bold,
                 ),
                 textAlign: TextAlign.center,
-              ),
+              ).asHeading(),
               const SizedBox(height: 8),
               Text(
                 'Enter your details to access your account.',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 32),
@@ -103,6 +88,9 @@ class _LoginFormState extends State<LoginForm> {
                           ? Icons.visibility
                           : Icons.visibility_off,
                     ),
+                    tooltip: _obscurePassword
+                        ? 'Show password'
+                        : 'Hide password',
                     onPressed: () {
                       setState(() {
                         _obscurePassword = !_obscurePassword;
@@ -122,15 +110,7 @@ class _LoginFormState extends State<LoginForm> {
                 child: TextButton(
                   onPressed: isLoading
                       ? null
-                      : () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Forgot password not implemented yet',
-                              ),
-                            ),
-                          );
-                        },
+                      : () => context.go('/forgot-password'),
                   child: const Text('Forgot Password?'),
                 ),
               ),
@@ -150,43 +130,10 @@ class _LoginFormState extends State<LoginForm> {
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
                           color: Colors.white,
+                          semanticsLabel: 'Logging in',
                         ),
                       )
                     : const Text('Login', style: TextStyle(fontSize: 16)),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(child: Divider(color: Theme.of(context).colorScheme.outline)),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                    child: Text(
-                      'OR',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  Expanded(child: Divider(color: Theme.of(context).colorScheme.outline)),
-                ],
-              ),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: isLoading ? null : _loginWithAuth0,
-                icon: const Icon(
-                  Icons.security,
-                  size: 20,
-                  color: Color(0xFFEB5424),
-                ),
-                label: const Text('Continue with Auth0'),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  side: BorderSide(color: Theme.of(context).colorScheme.outline),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
               ),
               const SizedBox(height: 16),
               Wrap(

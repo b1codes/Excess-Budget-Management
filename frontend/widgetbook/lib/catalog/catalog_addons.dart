@@ -24,21 +24,26 @@ final _lightTheme = WidgetbookTheme(name: 'LLC Light', data: LLCTheme.light());
 /// both), while alignment applies inside the routed page.
 List<WidgetbookAddon> catalogAddons({
   BackendScenario initialScenario = BackendScenario.populated,
+  bool plainBackdrop = false,
   List<ViewportData> viewports = catalogViewports,
 }) => [
   ViewportAddon(viewports),
   MaterialThemeAddon(themes: [_darkTheme, _lightTheme]),
   TextScaleAddon(min: 1.0, max: 2.0, divisions: 4),
   InspectorAddon(),
-  CatalogEnvironmentAddon(initialScenario: initialScenario),
+  CatalogEnvironmentAddon(
+    initialScenario: initialScenario,
+    plainBackdrop: plainBackdrop,
+  ),
   AlignmentAddon(),
 ];
 
 /// Pads a component use case so it isn't glued to the viewport edge.
 ///
-/// Height is left unbounded, matching the `ListView` / scroll view most of
-/// these components live in; with a bounded height, cards whose `Column`
-/// uses `MainAxisSize.max` would stretch to fill the whole viewport.
+/// Scrolls, like the screens most of these components live in, so a component
+/// that's taller than the viewport at a large text size can still be seen.
+/// The unbounded height also stops cards whose `Column` uses
+/// `MainAxisSize.max` from stretching to fill the whole viewport.
 class ComponentFrame extends StatelessWidget {
   const ComponentFrame({super.key, this.maxWidth = 480, required this.child});
 
@@ -47,14 +52,11 @@ class ComponentFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return UnconstrainedBox(
-      constrainedAxis: Axis.horizontal,
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxWidth),
-          child: child,
-        ),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: child,
       ),
     );
   }

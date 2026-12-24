@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 import 'package:frontend/core/api/api_client.dart';
 import 'package:frontend/core/api/auth_token_store.dart';
@@ -160,7 +161,7 @@ class _FakeStore {
 
   String _id(String prefix) => '$prefix-new-${_nextId++}';
 
-  String get _now => DateTime.now().toIso8601String();
+  String get _now => clock.now().toIso8601String();
 
   Object? handle(
     String method,
@@ -174,11 +175,12 @@ class _FakeStore {
 
     return switch ((method, path)) {
       // Auth & profile
-      ('POST', ['auth', 'login' || 'signup' || 'auth0']) => {
+      ('POST', ['auth', 'login' || 'signup']) => {
         'access': 'widgetbook-access',
         'refresh': 'widgetbook-refresh',
         'user': _profile,
       },
+      ('POST', ['auth', 'password-reset', _]) => null,
       ('GET', ['auth', 'me']) => _profile,
       ('PATCH', ['auth', 'me']) => _profile..addAll(data),
 
@@ -247,7 +249,7 @@ class _FakeStore {
         'user_id': Fixtures.userId,
         'current_amount': 0.0,
         'sub_goals': <_Json>[],
-        'goal_accounts': <_Json>[],
+        'account_ids': <String>[],
         ...data,
         'target_amount': _num(data['target_amount']),
       }),
@@ -360,14 +362,14 @@ class _FakeStore {
   Object _linkAccount(String goalId, _Json data) {
     final goal = _find(_goals, goalId);
     if (goal == null) return const _NotFound();
-    final link = {'account_id': data['account_id']};
-    (goal['goal_accounts'] as List).add(link);
-    return link;
+    final accountId = data['account_id'] as String;
+    (goal['account_ids'] as List).add(accountId);
+    return {'goal_id': goalId, 'account_id': accountId};
   }
 
   Object? _unlinkAccount(String goalId, String accountId) {
-    final links = _find(_goals, goalId)?['goal_accounts'] as List?;
-    links?.removeWhere((l) => (l as Map)['account_id'] == accountId);
+    final links = _find(_goals, goalId)?['account_ids'] as List?;
+    links?.remove(accountId);
     return null;
   }
 

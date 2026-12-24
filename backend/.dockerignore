@@ -1,6 +1,30 @@
+# Secrets and local data. Settings call load_dotenv(), so a .env in the image
+# would be used in production as well as leaked.
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.sqlite3
+
 .git
+.gitignore
 .venv
-__pycache__
-*.pyc
+.vscode
+**/__pycache__
+**/*.pyc
 .pytest_cache
 .ruff_cache
+.coverage
+.coverage.*
+coverage.xml
+htmlcov
+
+# Not needed to run the app. (In dev the whole directory is bind-mounted.)
+**/tests
+conftest.py
+config/settings_test.py
+Dockerfile
+.dockerignore
+docker-compose.yml
+firebase.json
+firestore.*

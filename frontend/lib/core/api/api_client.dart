@@ -49,14 +49,34 @@ class ApiClient {
     }
   }
 
+  /// A readable message for django-ninja's request-validation body,
+  /// `{"detail": [{"loc": ["body", "payload", "email"], "msg": "..."}]}`:
+  /// the first problem, prefixed with the field it's about.
+  static String _validationMessage(List<dynamic> detail) {
+    final first = detail.isEmpty ? null : detail.first;
+    if (first is! Map || first['msg'] == null) return 'Invalid request';
+    final loc = first['loc'];
+    final field = loc is List && loc.isNotEmpty ? loc.last : null;
+    final where = field is String && field != 'payload' && field != 'body'
+        ? '$field: '
+        : '';
+    return '$where${first['msg']}';
+  }
+
   ApiException _toApi(DioException e) {
     final resp = e.response;
     if (resp == null) return ApiNetworkException(e.message ?? 'Network error');
     final body = resp.data is Map ? resp.data as Map : null;
     final err = body?['error'] is Map ? body!['error'] as Map : null;
-    final msg = (err?['message'] ?? body?['detail'] ?? 'Request failed')
-        .toString();
-    final det = err?['details'] ?? body?['detail'];
+    final detail = body?['detail'];
+    final msg =
+        err?['message']?.toString() ??
+        (detail is List ? _validationMessage(detail) : detail?.toString()) ??
+        // A proxy in front of the API can also answer 429, without our body.
+        (resp.statusCode == 429
+            ? 'Too many requests. Please wait a moment and try again.'
+            : 'Request failed');
+    final det = err?['details'] ?? detail;
     switch (resp.statusCode) {
       case 401:
         return ApiAuthException(msg, det);
@@ -68,6 +88,8 @@ class ApiClient {
         return ApiConflictException(msg, det);
       case 422:
         return ApiValidationException(msg, det);
+      case 429:
+        return ApiRateLimitedException(msg, det);
       case 502:
         return ApiUpstreamException(msg, det);
       default:

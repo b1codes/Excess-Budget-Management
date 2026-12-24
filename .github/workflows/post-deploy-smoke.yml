@@ -1,0 +1,42 @@
+name: Post-deploy smoke
+
+# Checks a real deployment. Run it by hand after deploying:
+# Actions > Post-deploy smoke > Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "API base URL, e.g. https://api.example.com/api/v1"
+        required: true
+        type: string
+      web_url:
+        description: "Web app URL, e.g. https://app.example.com"
+        required: true
+        type: string
+      write_journey:
+        description: "Also sign up a throwaway user (it can't be deleted through the API)"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # Inputs go through the environment, so they can't inject shell code.
+      - name: Run scripts/smoke.py
+        env:
+          API_URL: ${{ inputs.api_url }}
+          WEB_URL: ${{ inputs.web_url }}
+          WRITE_JOURNEY: ${{ inputs.write_journey }}
+        run: |
+          args=(--api-url="$API_URL" --web-url="$WEB_URL")
+          if [ "$WRITE_JOURNEY" = true ]; then args+=(--write-journey); fi
+          python3 scripts/smoke.py "${args[@]}"

@@ -14,6 +14,7 @@ dependencies = [
   "google-cloud-firestore>=2.16,<3.0",
   "gunicorn>=22.0,<27.0",
   "email-validator>=2.0",
+  "django-cors-headers>=4.4,<5.0",
 ]
 
 [dependency-groups]
@@ -23,14 +24,51 @@ dev = [
   "pytest-asyncio>=0.23",
   "factory-boy>=3.3",
   "ruff>=0.5",
+  "pytest-cov>=5.0",
+  "schemathesis>=4.36.5",
 ]
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings_test"
 python_files = ["test_*.py"]
-addopts = "-ra --tb=short"
+addopts = "-ra --tb=short --hypothesis-seed=20260115"
 asyncio_mode = "auto"
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+
+[tool.ruff.lint]
+# S: flake8-bandit, the security rules.
+extend-select = ["S"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests assert, and are full of made-up passwords.
+"**/tests/**" = ["S"]
+"conftest.py" = ["S"]
+
+[tool.coverage.run]
+source = ["apps", "config"]
+branch = true
+omit = [
+  "*/tests/*",
+  "*/migrations/*",
+  "config/asgi.py",
+  "config/wsgi.py",
+  "config/settings_test.py",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+skip_empty = true
+# Ratchet: start just below the measured baseline and raise as coverage improves
+# with each change. Baseline after the backend test suite (CU-86bd3g3d4): 99.5%.
+fail_under = 98
+exclude_also = [
+  "if TYPE_CHECKING:",
+  "raise NotImplementedError",
+]
+
+[tool.coverage.xml]
+output = "coverage.xml"

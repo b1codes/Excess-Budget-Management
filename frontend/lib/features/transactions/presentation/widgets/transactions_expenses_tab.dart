@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/widgets/load_error.dart';
 import '../../bloc/transaction_expenses_bloc.dart';
 import '../../bloc/transaction_expenses_event.dart';
 import '../../bloc/transaction_expenses_state.dart';
@@ -16,13 +17,22 @@ class TransactionsExpensesTab extends StatelessWidget {
           context.read<TransactionExpensesBloc>().add(
             FetchTransactionExpenses(),
           );
-          return const Center(child: CircularProgressIndicator());
+          return const Center(
+            child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+          );
         }
         if (state is TransactionExpensesLoading) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(
+            child: CircularProgressIndicator(semanticsLabel: 'Loading'),
+          );
         }
         if (state is TransactionExpensesError) {
-          return Center(child: Text('Error: ${state.message}'));
+          return LoadError(
+            message: state.message,
+            onRetry: () => context.read<TransactionExpensesBloc>().add(
+              FetchTransactionExpenses(),
+            ),
+          );
         }
         if (state is TransactionExpensesLoaded) {
           final expenses = state.expenses;
@@ -36,10 +46,13 @@ class TransactionsExpensesTab extends StatelessWidget {
               );
             },
             child: ListView.builder(
+              // Keeps the scroll position when the list reloads.
+              key: const PageStorageKey('transactions-expenses'),
               itemCount: expenses.length,
               itemBuilder: (context, index) {
                 final expense = expenses[index];
                 return TransactionCard(
+                  id: expense.id,
                   title: expense.description ?? 'Expense',
                   amount: expense.amount,
                   date: expense.date,

@@ -1,44 +1,77 @@
+import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:frontend/features/auth/presentation/widgets/login_form.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/features/auth/bloc/auth_bloc.dart';
+import 'package:frontend/features/auth/bloc/auth_event.dart';
 import 'package:frontend/features/auth/bloc/auth_state.dart';
+import 'package:frontend/features/auth/presentation/widgets/login_form.dart';
 import 'package:mocktail/mocktail.dart';
 
-class MockAuthBloc extends Mock implements AuthBloc {}
+import '../../../../helpers/widget_harness.dart';
 
 void main() {
-  late MockAuthBloc mockAuthBloc;
+  group('LoginForm', () {
+    late MockAuthBloc auth;
 
-  setUp(() {
-    mockAuthBloc = MockAuthBloc();
-    when(() => mockAuthBloc.state).thenReturn(AuthInitial());
-    when(() => mockAuthBloc.stream).thenAnswer((_) => const Stream.empty());
-    when(() => mockAuthBloc.close()).thenAnswer((_) async {});
-  });
+    setUpAll(() => registerFallbackValue(AuthLogoutRequested()));
 
-  testWidgets('LoginForm renders correctly and toggles password visibility', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: BlocProvider<AuthBloc>.value(
-            value: mockAuthBloc,
-            child: const LoginForm(),
-          ),
-        ),
-      ),
+    setUp(() {
+      auth = MockAuthBloc();
+      whenListen(
+        auth,
+        const Stream<AuthState>.empty(),
+        initialState: AuthUnauthenticated(),
+      );
+    });
+
+    Future<void> pumpForm(WidgetTester tester) => pumpHarness(
+      tester,
+      const SingleChildScrollView(child: LoginForm()),
+      blocs: [BlocProvider<AuthBloc>.value(value: auth)],
+      size: const Size(800, 1400),
     );
 
-    expect(find.byType(TextField), findsNWidgets(2));
-    expect(find.text('Login'), findsOneWidget);
+    testWidgets('requires both fields', (tester) async {
+      await pumpForm(tester);
+      await tester.tap(find.text('Login'));
+      await tester.pump();
+      expect(find.text('Please fill in all fields'), findsOneWidget);
+      verifyNever(() => auth.add(any()));
+    });
 
-    // Toggle password
-    expect(find.byIcon(Icons.visibility), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.visibility));
-    await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.visibility_off), findsOneWidget);
+    testWidgets('submits email and password', (tester) async {
+      await pumpForm(tester);
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), 'a@b.com');
+      await tester.enterText(fields.at(1), 'secret');
+      await tester.tap(find.text('Login'));
+      await tester.pump();
+      verify(
+        () => auth.add(const AuthLoginRequested('a@b.com', 'secret')),
+      ).called(1);
+    });
+
+    testWidgets('renders and toggles password visibility', (tester) async {
+      await pumpForm(tester);
+      expect(find.byType(TextField), findsNWidgets(2));
+      expect(find.text('Login'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.visibility));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.visibility_off), findsOneWidget);
+    });
+
+    testWidgets('disables input while signing in', (tester) async {
+      whenListen(
+        auth,
+        const Stream<AuthState>.empty(),
+        initialState: AuthLoading(),
+      );
+      await pumpForm(tester);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      final fields = tester.widgetList<TextField>(find.byType(TextField));
+      expect(fields.every((f) => f.enabled == false), isTrue);
+    });
   });
 }

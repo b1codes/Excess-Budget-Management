@@ -38,6 +38,10 @@ abstract class AccountEvent extends Equatable {
 
 class LoadAccounts extends AccountEvent {}
 
+/// Stops polling and forgets the accounts, e.g. on sign-out, so the next
+/// user never sees the previous user's list.
+class ClearAccounts extends AccountEvent {}
+
 class AddAccount extends AccountEvent {
   final String name;
   final double balance;
@@ -81,10 +85,12 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
   final AccountRepository repository;
   StreamSubscription<List<Account>>? _subscription;
 
+  // Writes refetch the list right away instead of waiting up to 30 seconds
+  // for the next poll, so the change shows as soon as it's saved.
   AccountBloc({required this.repository}) : super(AccountInitial()) {
     on<LoadAccounts>((event, emit) async {
       emit(AccountLoading());
-      await _subscription?.cancel();
+      _stopPolling();
       _subscription = repository.getAccountsStream().listen(
         (accounts) {
           add(_UpdateAccounts(accounts));
@@ -95,42 +101,77 @@ class AccountBloc extends Bloc<AccountEvent, AccountState> {
       );
     });
 
+    on<ClearAccounts>((event, emit) {
+      _generation++;
+      _stopPolling();
+      emit(AccountInitial());
+    });
+
     on<_UpdateAccounts>((event, emit) {
+      // A poll that was already in flight when the accounts were cleared.
+      if (state is AccountInitial) return;
       emit(AccountLoaded(event.accounts));
     });
 
     on<_HandleAccountError>((event, emit) {
+      if (state is AccountInitial) return;
       emit(AccountError(event.message));
     });
 
-    on<AddAccount>((event, emit) async {
-      try {
-        await repository.addAccount(event.name, event.balance);
-      } catch (e) {
-        emit(AccountError(e.toString()));
-      }
-    });
+    on<AddAccount>(
+      (event, emit) =>
+          _save(emit, () => repository.addAccount(event.name, event.balance)),
+    );
 
-    on<UpdateAccount>((event, emit) async {
-      try {
-        await repository.updateAccount(event.id, event.name, event.balance);
-      } catch (e) {
-        emit(AccountError(e.toString()));
-      }
-    });
+    on<UpdateAccount>(
+      (event, emit) => _save(
+        emit,
+        () => repository.updateAccount(event.id, event.name, event.balance),
+      ),
+    );
 
-    on<DeleteAccount>((event, emit) async {
-      try {
-        await repository.deleteAccount(event.id);
-      } catch (e) {
-        emit(AccountError(e.toString()));
-      }
-    });
+    on<DeleteAccount>(
+      (event, emit) => _save(emit, () => repository.deleteAccount(event.id)),
+    );
+  }
+
+  /// Bumped by [ClearAccounts]. A write that started before it (for the previous
+  /// user) checks it and drops its result.
+  int _generation = 0;
+
+  /// Runs [write], then shows the list as it is afterwards.
+  Future<void> _save(
+    Emitter<AccountState> emit,
+    Future<void> Function() write,
+  ) async {
+    final generation = _generation;
+    try {
+      await write();
+      if (generation != _generation) return;
+      final accounts = await repository.getAccounts();
+      if (generation != _generation) return;
+      emit(AccountLoaded(accounts));
+    } catch (e) {
+      if (generation != _generation) return;
+      emit(AccountError(e.toString()));
+    }
+  }
+
+  /// Stops the current poll without waiting for it.
+  ///
+  /// Regression: handlers awaited cancel(), which waits for a request already
+  /// in flight. When that request failed, its error was rethrown from the
+  /// handler, so a second load during a failing one crashed (Widgetbook's
+  /// error mode, once bulk entry loaded accounts too). A superseded poll's
+  /// result no longer matters, so it's dropped.
+  void _stopPolling() {
+    _subscription?.cancel().ignore();
+    _subscription = null;
   }
 
   @override
   Future<void> close() {
-    _subscription?.cancel();
+    _stopPolling();
     return super.close();
   }
 }

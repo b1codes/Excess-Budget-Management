@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from apps.common.firestore import get_client
 from apps.common.firestore_helpers import get_owned_or_404_fs
-from apps.common.money import to_cents, from_cents
-from apps.common.rollups import apply_expense_effects
+from apps.common.money import to_cents, from_cents, normalize
+from apps.common.rollups import restore_balances
 from .models import BudgetCategory
 
 COLLECTION = "budget_categories"
@@ -26,30 +26,41 @@ def _from_doc(snapshot) -> BudgetCategory:
 
 
 def list_categories(user):
-    docs = get_client().collection(COLLECTION).where(
-        "user_id", "==", str(user.id)
-    ).order_by("created_at").stream()
+    docs = (
+        get_client()
+        .collection(COLLECTION)
+        .where("user_id", "==", str(user.id))
+        .order_by("created_at")
+        .stream()
+    )
     return [_from_doc(d) for d in docs]
 
 
 def create_category(user, payload) -> BudgetCategory:
     category_id = uuid.uuid4()
     now = datetime.now(timezone.utc)
-    get_client().collection(COLLECTION).document(str(category_id)).set({
-        "user_id": str(user.id),
-        "name": payload.name,
-        "limit_amount": to_cents(payload.limit_amount),
-        "spent_amount": 0,
-        "icon_code": payload.icon_code,
-        "color_hex": payload.color_hex,
-        "category_type": payload.category_type,
-        "created_at": now,
-    })
+    get_client().collection(COLLECTION).document(str(category_id)).set(
+        {
+            "user_id": str(user.id),
+            "name": payload.name,
+            "limit_amount": to_cents(payload.limit_amount),
+            "spent_amount": 0,
+            "icon_code": payload.icon_code,
+            "color_hex": payload.color_hex,
+            "category_type": payload.category_type,
+            "created_at": now,
+        }
+    )
     return BudgetCategory(
-        id=category_id, user_id=str(user.id), name=payload.name,
-        limit_amount=payload.limit_amount, spent_amount=Decimal("0.00"),
-        icon_code=payload.icon_code, color_hex=payload.color_hex,
-        category_type=payload.category_type, created_at=now,
+        id=category_id,
+        user_id=str(user.id),
+        name=payload.name,
+        limit_amount=normalize(payload.limit_amount),
+        spent_amount=Decimal("0.00"),
+        icon_code=payload.icon_code,
+        color_hex=payload.color_hex,
+        category_type=payload.category_type,
+        created_at=now,
     )
 
 
@@ -81,29 +92,22 @@ def delete_category(user, category_id) -> None:
     get_owned_or_404_fs(COLLECTION, category_id, user)
     client = get_client()
 
-    # Reverse the account-balance effect of every expense tied to this category
-    # before deleting it — mirrors Django's CASCADE + post_delete-signal
-    # behavior: deleting a BudgetCategory cascades to its Expenses, restoring
-    # any debited account balance. (Updating this category's own spent_amount
-    # along the way is wasted work since the category doc is deleted right
-    # after, but harmless.)
-    for expense in client.collection("expenses").where("budget_category_id", "==", str(category_id)).stream():
-        data = expense.to_dict()
-        apply_expense_effects(
-            old={
-                "account_id": data.get("account_id"),
-                "budget_category_id": data["budget_category_id"],
-                "amount_cents": data["amount"],
-            },
-            new=None,
-        )
-
+    # Mirrors Django's CASCADE + post_delete-signal behavior: deleting a
+    # BudgetCategory deletes its Expenses, restoring any debited account balance.
+    expenses = list(
+        client.collection("expenses").where("budget_category_id", "==", str(category_id)).stream()
+    )
     batch = client.batch()
+    restore_balances(batch, expenses)
     batch.delete(client.collection(COLLECTION).document(str(category_id)))
-    for expense in client.collection("expenses").where("budget_category_id", "==", str(category_id)).stream():
+    for expense in expenses:
         batch.delete(expense.reference)
     # Mirrors on_delete=SET_NULL for ExtraIncome.budget_category: keeps existing,
     # just loses the category link.
-    for extra in client.collection("extra_income").where("budget_category_id", "==", str(category_id)).stream():
+    for extra in (
+        client.collection("extra_income")
+        .where("budget_category_id", "==", str(category_id))
+        .stream()
+    ):
         batch.update(extra.reference, {"budget_category_id": None})
     batch.commit()

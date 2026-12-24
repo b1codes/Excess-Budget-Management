@@ -1,0 +1,183 @@
+name: Nightly fuzz
+
+# The long version of the monkey and API fuzz tests that CI runs briefly on
+# every pull request, with a new seed each night. To replay a failure, run this
+# again with its seed, or use the command in the job's log.
+on:
+  schedule:
+    - cron: "17 7 * * *" # off the hour, when GitHub's queue is shorter
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Seed (a whole number; empty: a random one)"
+        default: ""
+      minutes:
+        description: "Minutes for each monkey"
+        default: "20"
+
+concurrency:
+  group: nightly-fuzz
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# Inputs only ever reach a shell as environment variables.
+env:
+  INPUT_SEED: ${{ inputs.seed }}
+  INPUT_MINUTES: ${{ inputs.minutes || '20' }}
+
+jobs:
+  seed:
+    name: Pick the seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      seed: ${{ steps.pick.outputs.seed }}
+      minutes: ${{ steps.pick.outputs.minutes }}
+    steps:
+      - id: pick
+        run: |
+          seed="${INPUT_SEED:-$((RANDOM * 30000 + RANDOM))}"
+          if ! [[ "$seed" =~ ^(0|[1-9][0-9]{0,8})$ ]]; then
+            echo "::error::The seed must be a whole number under a billion"
+            exit 1
+          fi
+          if ! [[ "$INPUT_MINUTES" =~ ^[1-9][0-9]?$ ]]; then
+            echo "::error::Minutes must be 1 to 99"
+            exit 1
+          fi
+          echo "seed=$seed" >> "$GITHUB_OUTPUT"
+          echo "minutes=$INPUT_MINUTES" >> "$GITHUB_OUTPUT"
+          echo "### Seed \`$seed\`, $INPUT_MINUTES minutes" >> "$GITHUB_STEP_SUMMARY"
+
+  widget-monkey:
+    name: Monkey · widget tests
+    needs: seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    env:
+      SEED: ${{ needs.seed.outputs.seed }}
+      MONKEY_MINUTES: ${{ needs.seed.outputs.minutes }}
+      MONKEY_STEPS: "1000"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: frontend/.fvmrc
+          cache: true
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: flutter pub get --enforce-lockfile
+
+      - name: Run the monkey
+        run: frontend/tool/monkey.sh
+
+      - name: Upload action logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: widget-monkey
+          path: frontend/build/monkey/
+          if-no-files-found: ignore
+
+  chrome-monkey:
+    name: Monkey · Chrome against the full stack
+    needs: seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    env:
+      SEED: ${{ needs.seed.outputs.seed }}
+      MINUTES: ${{ needs.seed.outputs.minutes }}
+      E2E_TARGET: integration_test/monkey_test.dart
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.3.3 # no moving major tag is published
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: frontend/.fvmrc
+          cache: true
+
+      - name: Install Flutter dependencies
+        working-directory: frontend
+        run: flutter pub get --enforce-lockfile
+
+      - name: Run the monkey
+        run: |
+          frontend/tool/e2e.sh \
+            --dart-define=SEED="$SEED" \
+            --dart-define=MONKEY_SECONDS="$((MINUTES * 60))"
+
+      # report.json lists the actions; the screenshot shows where it ended.
+      - name: Upload action log, screenshot and server logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: chrome-monkey
+          path: |
+            frontend/build/e2e/
+            !frontend/build/e2e/chromedriver/
+          if-no-files-found: ignore
+
+  api-fuzz:
+    name: API fuzz
+    needs: seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      SEED: ${{ needs.seed.outputs.seed }}
+      FUZZ_EXAMPLES: "500"
+      FIRESTORE_EMULATOR_HOST: localhost:8080
+      GOOGLE_CLOUD_PROJECT: excess-budget-dev
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Start Firestore emulator
+        run: |
+          docker run -d --name firestore -p 8080:8080 google/cloud-sdk:emulators \
+            gcloud emulators firestore start \
+              --host-port=0.0.0.0:8080 --project="$GOOGLE_CLOUD_PROJECT"
+
+      - uses: astral-sh/setup-uv@v10.3.3 # no moving major tag is published
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Wait for Firestore emulator
+        run: |
+          for _ in $(seq 1 60); do
+            curl -fsS "http://$FIRESTORE_EMULATOR_HOST" >/dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          echo "::error::Firestore emulator did not become ready"
+          docker logs firestore
+          exit 1
+
+      - name: Fuzz the API
+        run: |
+          set -o pipefail
+          uv run pytest apps/common/tests/test_api_fuzz.py \
+            --hypothesis-seed="$SEED" 2>&1 | tee fuzz.log
+
+      - name: Upload the log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: api-fuzz
+          path: backend/fuzz.log
+          if-no-files-found: ignore

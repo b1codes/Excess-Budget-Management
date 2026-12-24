@@ -1,0 +1,6 @@
+# Findings that aren't secrets, by fingerprint (commit:file:rule:line). Every
+# entry needs its reason. A real secret must be revoked, not listed here.
+
+# The anon key of a local Supabase stack (127.0.0.1), which the backend used
+# before Django. Meant to be public, and it opened nothing but a local database.
+66e4c9e8a26253d1f95cb301938fd82bb2b1ced4:frontend/lib/core/constants.dart:generic-api-key:5

@@ -1,6 +1,7 @@
 from datetime import datetime
 from pydantic import EmailStr, Field
 from ninja import Schema
+from apps.common.fields import ProfileText
 
 
 class SignupIn(Schema):
@@ -11,10 +12,6 @@ class SignupIn(Schema):
 class LoginIn(Schema):
     email: EmailStr
     password: str
-
-
-class Auth0LoginIn(Schema):
-    token: str
 
 
 class RefreshIn(Schema):
@@ -31,8 +28,8 @@ class UserOut(Schema):
 
 
 class MePatchIn(Schema):
-    full_name: str | None = None
-    avatar_url: str | None = None
+    full_name: ProfileText | None = None
+    avatar_url: ProfileText | None = None
     default_savings_ratio: float | None = Field(default=None, ge=0, le=1)
 
 

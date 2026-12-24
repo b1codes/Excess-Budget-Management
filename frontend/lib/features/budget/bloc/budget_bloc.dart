@@ -38,6 +38,10 @@ abstract class BudgetEvent extends Equatable {
 
 class LoadBudgets extends BudgetEvent {}
 
+/// Stops polling and forgets the categories, e.g. on sign-out, so the next
+/// user never sees the previous user's budget.
+class ClearBudgets extends BudgetEvent {}
+
 class AddBudgetCategory extends BudgetEvent {
   final String name;
   final double limitAmount;
@@ -102,10 +106,12 @@ class BudgetBloc extends Bloc<BudgetEvent, BudgetState> {
   final BudgetRepository repository;
   StreamSubscription<List<BudgetCategory>>? _subscription;
 
+  // Writes refetch the list right away instead of waiting up to 30 seconds
+  // for the next poll, so the change shows as soon as it's saved.
   BudgetBloc({required this.repository}) : super(BudgetInitial()) {
     on<LoadBudgets>((event, emit) async {
       emit(BudgetLoading());
-      await _subscription?.cancel();
+      _stopPolling();
       _subscription = repository.getBudgetCategoriesStream().listen(
         (categories) {
           add(_UpdateBudgets(categories));
@@ -116,55 +122,93 @@ class BudgetBloc extends Bloc<BudgetEvent, BudgetState> {
       );
     });
 
+    on<ClearBudgets>((event, emit) {
+      _generation++;
+      _stopPolling();
+      emit(BudgetInitial());
+    });
+
     on<_UpdateBudgets>((event, emit) {
+      // A poll that was already in flight when the budget was cleared.
+      if (state is BudgetInitial) return;
       emit(BudgetLoaded(event.categories));
     });
 
     on<_HandleBudgetError>((event, emit) {
+      if (state is BudgetInitial) return;
       emit(BudgetError(event.message));
     });
 
-    on<AddBudgetCategory>((event, emit) async {
-      try {
-        await repository.addBudgetCategory(
+    on<AddBudgetCategory>(
+      (event, emit) => _save(
+        emit,
+        () => repository.addBudgetCategory(
           event.name,
           event.limitAmount,
           iconCode: event.iconCode,
           colorHex: event.colorHex,
           type: event.type,
-        );
-      } catch (e) {
-        emit(BudgetError(e.toString()));
-      }
-    });
+        ),
+      ),
+    );
 
-    on<UpdateBudgetCategory>((event, emit) async {
-      try {
-        await repository.updateBudgetCategory(
+    on<UpdateBudgetCategory>(
+      (event, emit) => _save(
+        emit,
+        () => repository.updateBudgetCategory(
           event.id,
           event.name,
           event.limitAmount,
           iconCode: event.iconCode,
           colorHex: event.colorHex,
           type: event.type,
-        );
-      } catch (e) {
-        emit(BudgetError(e.toString()));
-      }
-    });
+        ),
+      ),
+    );
 
-    on<DeleteBudgetCategory>((event, emit) async {
-      try {
-        await repository.deleteBudgetCategory(event.id);
-      } catch (e) {
-        emit(BudgetError(e.toString()));
-      }
-    });
+    on<DeleteBudgetCategory>(
+      (event, emit) =>
+          _save(emit, () => repository.deleteBudgetCategory(event.id)),
+    );
+  }
+
+  /// Bumped by [ClearBudgets]. A write that started before it (for the previous
+  /// user) checks it and drops its result.
+  int _generation = 0;
+
+  /// Runs [write], then shows the list as it is afterwards.
+  Future<void> _save(
+    Emitter<BudgetState> emit,
+    Future<void> Function() write,
+  ) async {
+    final generation = _generation;
+    try {
+      await write();
+      if (generation != _generation) return;
+      final categories = await repository.getBudgetCategories();
+      if (generation != _generation) return;
+      emit(BudgetLoaded(categories));
+    } catch (e) {
+      if (generation != _generation) return;
+      emit(BudgetError(e.toString()));
+    }
+  }
+
+  /// Stops the current poll without waiting for it.
+  ///
+  /// Regression: handlers awaited cancel(), which waits for a request already
+  /// in flight. When that request failed, its error was rethrown from the
+  /// handler, so a second load during a failing one crashed (Widgetbook's
+  /// error mode, once bulk entry loaded accounts too). A superseded poll's
+  /// result no longer matters, so it's dropped.
+  void _stopPolling() {
+    _subscription?.cancel().ignore();
+    _subscription = null;
   }
 
   @override
   Future<void> close() {
-    _subscription?.cancel();
+    _stopPolling();
     return super.close();
   }
 }

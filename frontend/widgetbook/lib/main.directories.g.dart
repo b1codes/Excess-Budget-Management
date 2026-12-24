@@ -205,6 +205,17 @@ final directories = <_widgetbook.WidgetbookNode>[
                 name: 'screens',
                 children: [
                   _widgetbook.WidgetbookComponent(
+                    name: 'ForgotPasswordScreen',
+                    useCases: [
+                      _widgetbook.WidgetbookUseCase(
+                        name: 'Screen',
+                        builder:
+                            _widgetbook_workspace_use_cases_features_auth_use_cases
+                                .forgotPasswordScreen,
+                      ),
+                    ],
+                  ),
+                  _widgetbook.WidgetbookComponent(
                     name: 'LoginScreen',
                     useCases: [
                       _widgetbook.WidgetbookUseCase(
@@ -227,6 +238,23 @@ final directories = <_widgetbook.WidgetbookNode>[
                     ],
                   ),
                   _widgetbook.WidgetbookComponent(
+                    name: 'ResetPasswordScreen',
+                    useCases: [
+                      _widgetbook.WidgetbookUseCase(
+                        name: 'Expired link',
+                        builder:
+                            _widgetbook_workspace_use_cases_features_auth_use_cases
+                                .resetPasswordExpiredLink,
+                      ),
+                      _widgetbook.WidgetbookUseCase(
+                        name: 'Screen',
+                        builder:
+                            _widgetbook_workspace_use_cases_features_auth_use_cases
+                                .resetPasswordScreen,
+                      ),
+                    ],
+                  ),
+                  _widgetbook.WidgetbookComponent(
                     name: 'SignupScreen',
                     useCases: [
                       _widgetbook.WidgetbookUseCase(
@@ -242,17 +270,6 @@ final directories = <_widgetbook.WidgetbookNode>[
               _widgetbook.WidgetbookFolder(
                 name: 'widgets',
                 children: [
-                  _widgetbook.WidgetbookComponent(
-                    name: 'Auth0MockSheet',
-                    useCases: [
-                      _widgetbook.WidgetbookUseCase(
-                        name: 'Default',
-                        builder:
-                            _widgetbook_workspace_use_cases_features_auth_use_cases
-                                .auth0MockSheet,
-                      ),
-                    ],
-                  ),
                   _widgetbook.WidgetbookComponent(
                     name: 'BrandingPanel',
                     useCases: [

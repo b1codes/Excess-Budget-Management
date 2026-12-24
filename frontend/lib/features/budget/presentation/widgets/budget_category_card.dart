@@ -61,9 +61,11 @@ class BudgetCategoryCard extends StatelessWidget {
                       children: [
                         Text(
                           category.name,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                          // In the grid the card's height is fixed.
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 4),
                         Row(
@@ -76,8 +78,13 @@ class BudgetCategoryCard extends StatelessWidget {
                                       ? Icons.arrow_upward
                                       : Icons.warning_amber_rounded,
                                   size: 14,
-                                  color: category.type == BudgetCategoryType.income
-                                      ? LLCColors.affirmMint
+                                  semanticLabel:
+                                      category.type == BudgetCategoryType.income
+                                      ? 'Target reached'
+                                      : 'Limit reached',
+                                  color:
+                                      category.type == BudgetCategoryType.income
+                                      ? colorScheme.tertiary
                                       : colorScheme.error,
                                 ),
                               ),
@@ -86,6 +93,8 @@ class BudgetCategoryCard extends StatelessWidget {
                                 category.type == BudgetCategoryType.income
                                     ? 'Saved \$${category.spentAmount.toStringAsFixed(2)} of \$${category.limitAmount.toStringAsFixed(2)}'
                                     : 'Spent \$${category.spentAmount.toStringAsFixed(2)} of \$${category.limitAmount.toStringAsFixed(2)}',
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: colorScheme.onSurfaceVariant,
                                   fontFeatures: const [
@@ -107,9 +116,12 @@ class BudgetCategoryCard extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: percent,
                   minHeight: 6,
+                  semanticsLabel: category.type == BudgetCategoryType.income
+                      ? 'Target saved'
+                      : 'Budget spent',
                   backgroundColor: colorScheme.surfaceContainerHighest,
                   color: category.type == BudgetCategoryType.income
-                      ? (isOverLimit ? LLCColors.affirmMint : categoryColor)
+                      ? (isOverLimit ? colorScheme.tertiary : categoryColor)
                       : (isOverLimit ? colorScheme.error : categoryColor),
                 ),
               ),

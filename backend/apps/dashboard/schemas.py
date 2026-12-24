@@ -1,10 +1,11 @@
+from decimal import Decimal
 from ninja import Schema
-from pydantic import condecimal
 
 
 class DashboardSummaryOut(Schema):
-    total_balance: condecimal(max_digits=12, decimal_places=2)
-    goals_total_target: condecimal(max_digits=12, decimal_places=2)
-    goals_total_current: condecimal(max_digits=12, decimal_places=2)
-    budgets_total_limit: condecimal(max_digits=12, decimal_places=2)
-    budgets_total_spent: condecimal(max_digits=12, decimal_places=2)
+    # Sums over every record, so not bound by the limit on a single amount.
+    total_balance: Decimal
+    goals_total_target: Decimal
+    goals_total_current: Decimal
+    budgets_total_limit: Decimal
+    budgets_total_spent: Decimal

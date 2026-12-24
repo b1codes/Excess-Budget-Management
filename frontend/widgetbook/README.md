@@ -44,7 +44,12 @@ lib/
     ├── core/                  # theme tokens, glass, glow, layout widgets
     └── features/              # one file per feature: accounts, auth, …
 test/
-└── use_cases_smoke_test.dart  # renders every use case in every scenario
+├── use_cases_smoke_test.dart  # renders every use case in every scenario
+├── accessibility_test.dart    # checks every use case against WCAG AA
+├── goldens_test.dart          # compares every use case with goldens/
+├── goldens/                   # the expected pictures, drawn on Linux
+├── screen_reader_and_keyboard_test.dart  # uses the main screens without touch
+└── helpers/                   # shows one use case on its own; compares PNGs
 ```
 
 The navigation tree mirrors `frontend/lib` (it is derived from each
@@ -91,13 +96,15 @@ fresh environment, so state never leaks between catalog entries.
    ```
 
 2. Run `dart run build_runner build`.
-3. Run `flutter test`. The smoke test picks the new use case up
-   automatically.
+3. Run `flutter test`. The smoke and accessibility tests pick the
+   new use case up automatically.
+4. Run `make goldens-update` in the repo root, look at the new pictures and
+   commit them.
 
 Conventions:
 
 - Wrap standalone components in `ComponentFrame` (padding, max width,
-  list-like unbounded height). Screens render bare.
+  scrolling like a list). Screens render bare.
 - Use `Fixtures` for sample data rather than inline literals, so data stays
   consistent across use cases and stable for screenshots.
 - If a widget needs a bloc its parent screen or route normally provides,
@@ -112,16 +119,26 @@ Conventions:
 
 `flutter test` pumps every use case inside the real Widgetbook shell for
 Populated (compact and expanded), Empty, Error and Loading, and fails on any
-exception. `RenderFlex` overflows are logged rather than failed:
-`flutter_test` draws each glyph as a 1em square and can't load the app's
-Google Fonts, so text-width overflows there don't reflect the real app.
+exception or overflow. Text is drawn in the app's real fonts.
 
-For pixel-level visual regression, connect the repo to
-[Widgetbook Cloud](https://docs.widgetbook.io/cloud). It snapshots each use
-case from the web build (`--no-tree-shake-icons`) on every PR. All fixture
-dates are pinned to `Fixtures.fixtureNow`, so snapshots are deterministic.
-The exception is bulk-entry rows, which default to `DateTime.now()` in the
-app's blocs.
+It also checks the accessibility of every use case: tap targets of 48x48, a
+label and keyboard focus for every control, WCAG AA contrast in both themes, and
+nothing cut off with text at 200%. If a failure needs a design decision, record
+it with a reason in `frontend/test/helpers/accessibility/known_gaps.dart`. Once
+fixed, the entry has to be removed for the tests to pass.
+
+`goldens_test.dart` compares each use case (Populated, phone and desktop, light
+and dark) with its picture in `goldens/`. The main README says how to review and
+update them. How it stays the same from run to run:
+
+- The date is `Fixtures.fixtureNow`. App code that shows today's date must use
+  `clock.now()` from `package:clock`, not `DateTime.now()`.
+- A use case that is still animating after a second fails.
+- The window grows until nothing scrolls, so long screens are shown whole.
+- The background gradients are left out, except where they're the point
+  (`MeshBackdrop`, `RefractiveGlass`): they make each PNG several times larger.
+- ARM and Intel processors round a few pixels differently. The tiny tolerance for
+  that, and the measurements behind it, are in `helpers/goldens.dart`.
 
 ## Telemetry
 

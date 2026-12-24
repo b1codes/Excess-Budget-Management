@@ -32,6 +32,10 @@ class AccountCard extends StatelessWidget {
                   : null,
             ),
             child: ListTile(
+              // For screen readers. The border is what shows it, so keep the
+              // text the same color.
+              selected: isSelected,
+              selectedColor: colorScheme.onSurface,
               title: Text(
                 account.name,
                 style: TextStyle(
@@ -40,7 +44,9 @@ class AccountCard extends StatelessWidget {
               ),
               subtitle: Text(
                 '\$${account.balance.toStringAsFixed(2)}',
-                style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+                style: const TextStyle(
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
               ),
             ),
           ),

@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/utils/optional.dart';
@@ -13,19 +14,19 @@ class BulkExpensesBloc extends Bloc<BulkExpensesEvent, BulkExpensesState> {
   BulkExpensesBloc({required this.repository})
     : super(
         BulkExpensesState(
-          rows: [BulkExpenseRow(id: const Uuid().v4(), date: DateTime.now())],
+          rows: [BulkExpenseRow(id: const Uuid().v4(), date: clock.now())],
         ),
       ) {
     on<AddExpenseRow>((event, emit) {
       final newRows = List<BulkExpenseRow>.from(state.rows)
-        ..add(BulkExpenseRow(id: _uuid.v4(), date: DateTime.now()));
+        ..add(BulkExpenseRow(id: _uuid.v4(), date: clock.now()));
       emit(state.copyWith(rows: newRows));
     });
 
     on<RemoveExpenseRow>((event, emit) {
       final newRows = state.rows.where((r) => r.id != event.rowId).toList();
       if (newRows.isEmpty) {
-        newRows.add(BulkExpenseRow(id: _uuid.v4(), date: DateTime.now()));
+        newRows.add(BulkExpenseRow(id: _uuid.v4(), date: clock.now()));
       }
       emit(state.copyWith(rows: newRows));
     });
@@ -48,6 +49,9 @@ class BulkExpensesBloc extends Bloc<BulkExpensesEvent, BulkExpensesState> {
     });
 
     on<SubmitBulkExpenses>((event, emit) async {
+      // The button is only disabled on the next frame, so a double tap gets here
+      // twice and used to save every row twice.
+      if (state.isSubmitting) return;
       bool hasError = false;
       final validatedRows = state.rows.map((row) {
         if (row.amount == null || row.amount! <= 0) {
@@ -79,7 +83,8 @@ class BulkExpensesBloc extends Bloc<BulkExpensesEvent, BulkExpensesState> {
               (row) => {
                 'budget_category_id': row.budgetCategoryId,
                 'account_id': row.accountId,
-                'amount': row.amount,
+                // Validated non-null above. Decimals go as strings.
+                'amount': row.amount!.toStringAsFixed(2),
                 'description': row.description ?? '',
                 'date': row.date.toIso8601String().split('T').first,
               },

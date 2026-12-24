@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../../core/theme/llc_theme.dart';
+import '../../../../core/breakpoints.dart';
+import '../../../../core/navigation.dart';
 import '../../../../core/theme/refractive_glass.dart';
 import '../../../../core/theme/thermal_glow.dart';
 import '../../bloc/dashboard_bloc.dart';
@@ -26,6 +27,10 @@ class AllocationCard extends StatefulWidget {
 }
 
 class _AllocationCardState extends State<AllocationCard> {
+  /// The card stays up after accepting, so that the rest can be accepted too.
+  /// Without this, a double tap allocated the money twice.
+  bool _accepted = false;
+
   void _handleAccept(BuildContext context) {
     if (widget.allocation.type == 'goal') {
       final goal = widget.goals.firstWhere((g) => g.id == widget.allocation.id);
@@ -37,7 +42,9 @@ class _AllocationCardState extends State<AllocationCard> {
             goal: goal,
             amount: widget.allocation.amount,
             onConfirm: (distribution) {
-              Navigator.pop(context);
+              if (!context.popOnce()) return;
+              // A refresh can have replaced this card in the meantime.
+              if (mounted) setState(() => _accepted = true);
               context.read<DashboardBloc>().add(
                 AcceptSuggestionRequested(
                   widget.allocation,
@@ -59,6 +66,8 @@ class _AllocationCardState extends State<AllocationCard> {
     }
 
     // Default fallback for accounts or flat goals
+    if (_accepted) return;
+    setState(() => _accepted = true);
     context.read<DashboardBloc>().add(
       AcceptSuggestionRequested(widget.allocation),
     );
@@ -89,8 +98,40 @@ class _AllocationCardState extends State<AllocationCard> {
     }
     final isCompleted = targetGoal?.isCompleted ?? false;
 
+    // Wider screens lay the cards out in a grid of fixed-height cells. On a
+    // phone, or with large text, there's room to show everything.
+    final inGrid = !context.isCompact && !context.hasLargeText;
+    final maxNameLines = inGrid ? 1 : null;
+    final name = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
+            widget.allocation.name,
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+            maxLines: maxNameLines,
+            overflow: maxNameLines == null ? null : TextOverflow.ellipsis,
+          ),
+        ),
+        if (isCompleted) ...[
+          const SizedBox(width: 8),
+          Icon(
+            Icons.check_circle,
+            color: Theme.of(context).colorScheme.tertiary,
+            size: 16,
+            semanticLabel: 'Completed',
+          ),
+        ],
+      ],
+    );
+    final maxReasonLines = inGrid ? 2 : null;
+
     return TweenAnimationBuilder<double>(
-      duration: Duration(milliseconds: 400 + (widget.index * 150)),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : Duration(milliseconds: 400 + (widget.index * 150)),
       curve: Curves.easeOutQuart,
       tween: Tween(begin: 0.0, end: 1.0),
       builder: (context, value, child) {
@@ -119,57 +160,54 @@ class _AllocationCardState extends State<AllocationCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  widget.allocation.name,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
-                                      ?.copyWith(fontWeight: FontWeight.bold),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (isCompleted) ...[
-                                const SizedBox(width: 8),
-                                const Icon(
-                                  Icons.check_circle,
-                                  color: LLCColors.affirmMint,
-                                  size: 16,
-                                ),
-                              ],
-                            ],
+                    LayoutBuilder(
+                      builder: (context, header) {
+                        final amount = ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: header.maxWidth / (inGrid ? 2 : 1),
                           ),
-                        ),
-                        Text(
-                          '\$${widget.allocation.amount.toStringAsFixed(2)}',
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: color,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                        ),
-                      ],
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '\$${widget.allocation.amount.toStringAsFixed(2)}',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: color,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                            ),
+                          ),
+                        );
+                        if (inGrid) {
+                          return Row(
+                            children: [
+                              Expanded(child: name),
+                              const SizedBox(width: 8),
+                              amount,
+                            ],
+                          );
+                        }
+                        // The amount goes below a name that needs the room.
+                        return SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            spacing: 8,
+                            children: [name, amount],
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 4),
                     Text(
                       isGoal ? 'Savings Goal' : 'Account Deposit',
-                      style: Theme.of(context).textTheme.labelMedium
-                          ?.copyWith(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                            letterSpacing: 1.2,
-                          ),
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        letterSpacing: 1.2,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     Text(
@@ -177,17 +215,19 @@ class _AllocationCardState extends State<AllocationCard> {
                       style: Theme.of(
                         context,
                       ).textTheme.bodyMedium?.copyWith(height: 1.5),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: maxReasonLines,
+                      overflow: maxReasonLines == null
+                          ? null
+                          : TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
                       child: ThermalGlow(
                         borderRadius: 12,
-                        onTap: () => _handleAccept(context),
+                        onTap: _accepted ? null : () => _handleAccept(context),
                         child: Container(
-                          height: 48,
+                          constraints: const BoxConstraints(minHeight: 48),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
@@ -204,11 +244,13 @@ class _AllocationCardState extends State<AllocationCard> {
                                 color: color,
                               ),
                               const SizedBox(width: 8),
-                              Text(
-                                'Accept Suggestion',
-                                style: TextStyle(
-                                  color: color,
-                                  fontWeight: FontWeight.bold,
+                              Flexible(
+                                child: Text(
+                                  _accepted ? 'Accepted' : 'Accept Suggestion',
+                                  style: TextStyle(
+                                    color: color,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
                             ],
